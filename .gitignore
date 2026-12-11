@@ -1,0 +1,9 @@
+node_modules
+dist
+asset-src
+*.blend1
+.DS_Store
+/test-results
+/playwright-report
+/tools/.cache
+build

@@ -1,0 +1,55 @@
+# Development Roadmap
+
+Each milestone ends with a playable build on GitHub Pages, screenshots, and an update to
+`PROJECT_STATE.md`. A milestone is reviewed before the next one starts.
+
+## Milestone 1 — Visual vertical slice (this milestone)
+
+- [x] Project setup: Vite + TypeScript + Three.js, GitHub Pages workflow, base-path aware assets
+- [x] Asset pipeline: licensed asset fetch (Poly Haven, ambientCG — CC0), Microsoft Rocketbox
+      characters (MIT), Blender (headless) level build, Cycles light baking, OIDN denoise,
+      glTF optimisation (meshopt, WebP)
+- [x] Grand Lobby: reception, lounges, mezzanine + grand stair, elevators, entrances
+- [x] Rendering: baked lightmaps, interior reflection probe with box projection, ACES tone mapping,
+      bloom, MSAA/SMAA/FXAA by profile, quality profiles, adaptive resolution, perf overlay
+- [x] Player: walk / run / crouch / crouch-walk with speed-matched animation, collision, stairs
+- [x] Third-person camera with collision and smoothing
+- [x] Touch controls (joystick, look, buttons, multitouch, safe areas, rotate hint) + desktop controls
+- [x] Title, loading, pause/settings, HUD
+- [x] Ambient NPCs (static performances only)
+- [ ] Review on a real iPhone (needs the user — not possible from the build environment)
+
+## Milestone 2 — The hotel
+
+Restaurant (*The Orangery*), *Bar 31*, kitchen, staff corridors, one guest floor, rooftop terrace.
+Streaming/loading per zone, doors, occlusion culling by zone, lightmap budget per zone,
+texture atlas/KTX2 (Basis) compression to cut memory on iOS.
+
+## Milestone 3 — NPC AI
+
+Navigation mesh (Recast-style, baked offline), crowd steering, schedules, animation state machine
+for NPCs (walk/sit/talk/use-object), LOD for skinned meshes and animation update rate.
+
+## Milestone 4 — Stealth systems
+
+Perception (vision cones, hearing), suspicion meter, disguises & zone permissions, search and
+alert states, security escalation, body discovery.
+
+## Milestone 5 — Interaction
+
+Contextual interaction system, inventory, item pickup/use, doors/keys, distractions, takedowns,
+hiding spots, disguise change.
+
+## Milestone 6 — Missions
+
+Mission scripting (opportunities, objectives, exits), briefing, scoring, save/load (LocalStorage).
+
+## Milestone 7 — Polish
+
+Audio (ambience, footsteps per surface, original score), VFX, UI polish, accessibility options,
+haptics where available, performance pass on real devices.
+
+## Milestone 8 — Release
+
+Asset/size audit, offline caching (service worker), final licence audit, store-quality screenshots,
+release notes.
