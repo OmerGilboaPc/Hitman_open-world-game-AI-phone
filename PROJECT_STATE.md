@@ -64,6 +64,14 @@ Verified by automated runs in headless Chromium (software WebGL / SwiftShader) v
 Draw calls 100–160, rendered triangles 160k–300k per view, ~45 shader programs, ~17 MB total
 download (JS 260 KB gzipped).
 
+## Deployment
+
+- Hosted on GitHub Pages via `.github/workflows/deploy.yml` (runs on every push to `main`):
+  https://omergilboapc.github.io/Hitman_open-world-game-AI-phone/
+- Pages source must be **GitHub Actions** (Settings → Pages). The first run after the merge of
+  PR #1 failed at `configure-pages` because Pages was not enabled yet; the build/test steps
+  before it passed.
+
 ## Next step
 
 **Review the slice on your iPhone** (see README → Play). Report frame rate (`?stats`), visual
