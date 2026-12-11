@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""
+Download the source assets used by the Blender build scripts into asset-src/ (git-ignored),
+and write asset-src/credits.json with name / author / license / source URL for each asset.
+
+Sources (all CC0):
+  * Poly Haven  (https://polyhaven.com)  - models, textures, HDRIs
+  * ambientCG   (https://ambientcg.com)  - PBR materials
+
+Usage: python3 tools/fetch_assets.py
+"""
+import json
+import os
+import sys
+import urllib.request
+import zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "asset-src")
+UA = {"User-Agent": "aurelian-asset-fetch/1.0"}
+
+# Poly Haven models: id -> resolution of textures
+PH_MODELS = {
+    "sofa_02": "2k",
+    "Sofa_01": "2k",
+    "ArmChair_01": "2k",
+    "coffee_table_round_01": "1k",
+    "side_table_tall_01": "1k",
+    "Ottoman_01": "1k",
+    "mid_century_lounge_chair": "2k",
+    "modern_coffee_table_01": "1k",
+    "Chandelier_03": "1k",
+    "Chandelier_01": "1k",
+    "modern_ceiling_lamp_01": "1k",
+    "potted_plant_02": "1k",
+    "potted_plant_04": "1k",
+    "antique_ceramic_vase_01": "1k",
+    "ceramic_vase_01": "1k",
+    "brass_vase_01": "1k",
+    "round_wooden_table_01": "1k",
+    "vintage_grandfather_clock_01": "1k",
+    "vintage_suitcase": "1k",
+    "fancy_picture_frame_01": "1k",
+    "hanging_picture_frame_02": "1k",
+    "ClassicConsole_01": "1k",
+    "marble_bust_01": "1k",
+    "throw_pillows_01": "1k",
+    "horse_statue_01": "1k",
+}
+# Poly Haven textures: id -> resolution
+PH_TEXTURES = {
+    "black_walnut_veneer_01": "2k",
+    "white_plaster_02": "1k",
+    "poly_wool_herringbone": "1k",
+    "velour_velvet": "1k",
+}
+PH_HDRIS = {"neuer_zollhof": "2k"}
+# ambientCG materials (2K JPG)
+ACG = ["Marble014", "Marble006", "Marble021", "Marble016", "Marble020", "Travertine009", "Onyx007", "Metal048A"]
+
+
+def get(url, dst):
+    if os.path.exists(dst) and os.path.getsize(dst) > 0:
+        return dst
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=120) as r, open(dst + ".part", "wb") as f:
+        while True:
+            b = r.read(1 << 16)
+            if not b:
+                break
+            f.write(b)
+    os.replace(dst + ".part", dst)
+    return dst
+
+
+def jget(url):
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read())
+
+
+def ph_info(aid):
+    info = jget(f"https://api.polyhaven.com/info/{aid}")
+    return {
+        "id": aid,
+        "name": info.get("name", aid),
+        "authors": list(info.get("authors", {}).keys()),
+        "license": "CC0 1.0",
+        "source": f"https://polyhaven.com/a/{aid}",
+        "provider": "Poly Haven",
+    }
+
+
+def main():
+    credits = []
+    for aid, res in PH_MODELS.items():
+        files = jget(f"https://api.polyhaven.com/files/{aid}")
+        g = files["gltf"][res]["gltf"]
+        d = os.path.join(SRC, "polyhaven", "models", aid)
+        get(g["url"], os.path.join(d, os.path.basename(g["url"])))
+        for rel, meta in g["include"].items():
+            get(meta["url"], os.path.join(d, rel))
+        credits.append({**ph_info(aid), "type": "model"})
+        print("model", aid)
+    for aid, res in PH_TEXTURES.items():
+        files = jget(f"https://api.polyhaven.com/files/{aid}")
+        d = os.path.join(SRC, "polyhaven", "textures", aid)
+        for key, short in (("Diffuse", "diff"), ("nor_gl", "nor_gl"), ("Rough", "rough"), ("AO", "ao")):
+            if key in files and res in files[key]:
+                u = files[key][res]["jpg"]["url"]
+                get(u, os.path.join(d, f"{aid}_{short}.jpg"))
+        credits.append({**ph_info(aid), "type": "texture"})
+        print("texture", aid)
+    for aid, res in PH_HDRIS.items():
+        files = jget(f"https://api.polyhaven.com/files/{aid}")
+        u = files["hdri"][res]["hdr"]["url"]
+        get(u, os.path.join(SRC, "polyhaven", "hdri", f"{aid}.hdr"))
+        credits.append({**ph_info(aid), "type": "hdri"})
+        print("hdri", aid)
+    for aid in ACG:
+        d = os.path.join(SRC, "ambientcg", aid)
+        z = get(f"https://ambientcg.com/get?file={aid}_2K-JPG.zip", os.path.join(SRC, "ambientcg", f"{aid}_2K-JPG.zip"))
+        if not os.path.isdir(d):
+            with zipfile.ZipFile(z) as zf:
+                zf.extractall(d)
+        credits.append({
+            "id": aid, "name": aid, "authors": ["Lennart Demes (ambientCG)"], "license": "CC0 1.0",
+            "source": f"https://ambientcg.com/view?id={aid}", "provider": "ambientCG", "type": "material",
+        })
+        print("acg", aid)
+    with open(os.path.join(SRC, "credits.json"), "w") as f:
+        json.dump(credits, f, indent=2)
+    print("done", len(credits))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
