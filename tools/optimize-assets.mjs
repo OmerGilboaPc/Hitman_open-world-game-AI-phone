@@ -31,6 +31,14 @@ const io = new NodeIO()
 const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
 const size = (f) => fs.statSync(f).size;
 
+/**
+ * Root/pelvis translation channels to keep. glTF node names keep Blender's spaces ("Bip01 Pelvis");
+ * three.js only sanitises them to "Bip01_Pelvis" at load time, so accept both spellings. (Until
+ * phase 3 this matched only the underscore form, which silently dropped every pelvis track: hips
+ * stayed at standing height, so crouch and sit poses floated above the floor.)
+ */
+const ROOT_MOTION_NODES = /^Bip01([ _]Pelvis)?$/;
+
 async function optimiseLobby() {
   const src = path.join(BUILD, 'lobby');
   const dst = path.join(OUT, 'lobby');
@@ -142,7 +150,7 @@ async function optimiseCharacters() {
           const p = ch.getTargetPath();
           const keep =
             (joints.size === 0 || joints.has(node)) &&
-            (p === 'rotation' || (p === 'translation' && /^(Bip01|Bip01_Pelvis)$/.test(node)));
+            (p === 'rotation' || (p === 'translation' && ROOT_MOTION_NODES.test(node)));
           if (!keep) {
             ch.getSampler()?.dispose();
             ch.dispose();

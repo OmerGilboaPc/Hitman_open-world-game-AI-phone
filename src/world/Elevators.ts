@@ -46,6 +46,8 @@ export class ElevatorSystem {
   readonly cars: ElevatorState[] = [];
   /** called mid-fade to move the player by dy; the game handles the fade itself */
   onTravel: (dy: number, done: () => void) => void = (_dy, done) => done();
+  /** A car has arrived at a landing and its doors are opening (for the chime). */
+  onChime: (at: THREE.Vector3) => void = () => undefined;
 
   constructor(defs: ElevatorDef[], private doors: DoorSystem) {
     for (const def of defs) {
@@ -165,6 +167,7 @@ export class ElevatorSystem {
             e.phase = 'open';
             e.timer = OPEN_TIME;
             this.doors.setHeld(e.def.floors[e.floor].door, true);
+            this.onChime(e.landings[e.floor]);
           }
           break;
         case 'open': {
@@ -192,6 +195,7 @@ export class ElevatorSystem {
                 e.phase = 'open';
                 e.timer = OPEN_TIME;
                 this.doors.setHeld(e.def.floors[e.floor].door, true);
+                this.onChime(e.landings[e.floor]);
               });
             } else {
               // player stepped out while the doors were closing: just send the car

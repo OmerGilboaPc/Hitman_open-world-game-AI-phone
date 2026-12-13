@@ -30,6 +30,31 @@ export interface Hit {
   t: number;
 }
 
+/**
+ * A moving thin obstacle: a vertical slab between (ax,az) and (bx,bz), half-thickness r, from y0 to
+ * y1 (door leaves). Updated every frame by its owner; inactive slabs are skipped.
+ */
+export interface Slab {
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  r: number;
+  y0: number;
+  y1: number;
+  active: boolean;
+}
+
+/** A moving round obstacle (an NPC's body), feet at y. */
+export interface Disc {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  h: number;
+  active: boolean;
+}
+
 const CELL = 2;
 
 export class CollisionWorld {
@@ -37,6 +62,9 @@ export class CollisionWorld {
   readonly walkables: Walkable[];
   /** Per-box enable flag (door colliders are switched off while the door is open). */
   readonly enabled: Uint8Array;
+  /** Moving obstacles: door leaves (slabs) and people (discs). */
+  readonly slabs: Slab[] = [];
+  readonly discs: Disc[] = [];
   private grid = new Map<number, number[]>();
 
   constructor(boxes: AABB[], walkables: Walkable[]) {
@@ -117,9 +145,59 @@ export class CollisionWorld {
         }
         moved = hit = true;
       }
+      for (const sl of this.slabs) {
+        if (!sl.active || sl.y1 <= p.y + 0.05 || sl.y0 >= p.y + height) continue;
+        if (pushFromSegment(p, radius + sl.r, sl.ax, sl.az, sl.bx, sl.bz)) moved = hit = true;
+      }
+      for (const d of this.discs) {
+        if (!d.active || d.y + d.h <= p.y + 0.05 || d.y >= p.y + height) continue;
+        const dx = p.x - d.x;
+        const dz = p.z - d.z;
+        const rr = radius + d.r;
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= rr * rr) continue;
+        const dd = Math.sqrt(d2) || 1e-4;
+        p.x = d.x + (dx / dd) * rr;
+        p.z = d.z + (dz / dd) * rr;
+        moved = hit = true;
+      }
       if (!moved) break;
     }
     return hit;
+  }
+
+  /**
+   * Highest box top (furniture, kind "prop") under the cylinder footprint that is at most `reach`
+   * above y: lets a jumping player land on a low table or bench and stand there.
+   */
+  topSurface(x: number, z: number, y: number, radius: number, reach: number): number | null {
+    let best: number | null = null;
+    const inset = radius * 0.35;
+    for (const i of this.near(x, z, radius, this.tmp)) {
+      if (!this.enabled[i]) continue;
+      const b = this.boxes[i];
+      if (b.kind !== 'prop') continue;
+      const top = b.max[1];
+      if (top > y + reach || top < y - 0.6 || top < 0.25 + b.min[1]) continue;
+      if (x < b.min[0] - inset || x > b.max[0] + inset || z < b.min[2] - inset || z > b.max[2] + inset) continue;
+      if (best === null || top > best) best = top;
+    }
+    return best;
+  }
+
+  /** Lowest box bottom above `headY` overlapping the cylinder (for head bumps while jumping). */
+  overheadAt(x: number, z: number, radius: number, footY: number, headY: number): number | null {
+    let best: number | null = null;
+    for (const i of this.near(x, z, radius + 0.2, this.tmp)) {
+      if (!this.enabled[i]) continue;
+      const b = this.boxes[i];
+      if (b.min[1] <= footY + 0.5 || b.min[1] > headY + 0.6) continue;
+      const cx = clamp(x, b.min[0], b.max[0]);
+      const cz = clamp(z, b.min[2], b.max[2]);
+      if ((x - cx) ** 2 + (z - cz) ** 2 >= radius * radius) continue;
+      if (best === null || b.min[1] < best) best = b.min[1];
+    }
+    return best;
   }
 
   /** Height of the walkable surface under (x,z) reachable from currentY (step up / fall down). */
@@ -175,6 +253,11 @@ export class CollisionWorld {
       }
       if (ok && (best === null || t0 < best)) best = t0;
     }
+    for (const sl of this.slabs) {
+      if (!sl.active) continue;
+      const t = raySlab(ox, oy, oz, dx, dy, dz, maxT, sl);
+      if (t !== null && (best === null || t < best)) best = t;
+    }
     return best;
   }
 
@@ -193,6 +276,73 @@ export class CollisionWorld {
       }
     return this.segSet;
   }
+}
+
+/** Push point p out of a segment's radius-r neighbourhood (XZ). Returns true if it moved. */
+export function pushFromSegment(
+  p: { x: number; z: number }, r: number, ax: number, az: number, bx: number, bz: number,
+): boolean {
+  const ux = bx - ax;
+  const uz = bz - az;
+  const l2 = ux * ux + uz * uz;
+  let t = l2 > 0 ? ((p.x - ax) * ux + (p.z - az) * uz) / l2 : 0;
+  t = clamp(t, 0, 1);
+  const cx = ax + ux * t;
+  const cz = az + uz * t;
+  let dx = p.x - cx;
+  let dz = p.z - cz;
+  const d2 = dx * dx + dz * dz;
+  if (d2 >= r * r) return false;
+  let d = Math.sqrt(d2);
+  if (d < 1e-5) {
+    // exactly on the segment: push along its normal
+    const l = Math.sqrt(l2) || 1;
+    dx = -uz / l;
+    dz = ux / l;
+    d = 1;
+  } else {
+    dx /= d;
+    dz /= d;
+    d = 1;
+  }
+  p.x = cx + dx * r;
+  p.z = cz + dz * r;
+  return true;
+}
+
+/** Ray vs. a thick vertical slab (an oriented box in XZ with a y range). */
+function raySlab(
+  ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxT: number, s: Slab,
+): number | null {
+  const ux0 = s.bx - s.ax;
+  const uz0 = s.bz - s.az;
+  const len = Math.hypot(ux0, uz0);
+  if (len < 1e-6) return null;
+  const ux = ux0 / len;
+  const uz = uz0 / len;
+  // local frame: u along the leaf, n across it, y up; origin at the leaf midpoint
+  const mx = (s.ax + s.bx) / 2;
+  const mz = (s.az + s.bz) / 2;
+  const rx = ox - mx;
+  const rz = oz - mz;
+  const o = [rx * ux + rz * uz, rx * -uz + rz * ux, oy - (s.y0 + s.y1) / 2];
+  const d = [dx * ux + dz * uz, dx * -uz + dz * ux, dy];
+  const h = [len / 2 + s.r, s.r, (s.y1 - s.y0) / 2];
+  let t0 = 0;
+  let t1 = maxT;
+  for (let a = 0; a < 3; a++) {
+    if (Math.abs(d[a]) < 1e-9) {
+      if (o[a] < -h[a] || o[a] > h[a]) return null;
+      continue;
+    }
+    let ta = (-h[a] - o[a]) / d[a];
+    let tb = (h[a] - o[a]) / d[a];
+    if (ta > tb) [ta, tb] = [tb, ta];
+    t0 = Math.max(t0, ta);
+    t1 = Math.min(t1, tb);
+    if (t0 > t1) return null;
+  }
+  return t0;
 }
 
 function key(x: number, z: number): number {

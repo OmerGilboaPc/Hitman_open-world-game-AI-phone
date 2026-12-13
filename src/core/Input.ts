@@ -9,6 +9,7 @@ export class InputState {
   look = { x: 0, y: 0 };
   run = false;
   crouchToggled = false;
+  jumpPressed = false;
   interactPressed = false;
   pausePressed = false;
 
@@ -38,9 +39,11 @@ export class InputState {
 
   private onKeyDown = (e: KeyboardEvent) => {
     if (!this.enabled && e.code !== 'Escape') return;
+    if (e.code === 'Space') e.preventDefault();
     if (e.repeat) return;
     this.keys.add(e.code);
     if (e.code === 'KeyC' || e.code === 'ControlLeft') this.crouchToggled = true;
+    if (e.code === 'Space') this.jumpPressed = true;
     if (e.code === 'KeyE' || e.code === 'KeyF') this.interactPressed = true;
     if (e.code === 'Escape' || e.code === 'KeyP') this.pausePressed = true;
     if (e.code === 'CapsLock') this.runToggle = !this.runToggle;
@@ -115,6 +118,12 @@ export class InputState {
   consumeCrouch(): boolean {
     const v = this.crouchToggled;
     this.crouchToggled = false;
+    return v;
+  }
+
+  consumeJump(): boolean {
+    const v = this.jumpPressed;
+    this.jumpPressed = false;
     return v;
   }
 

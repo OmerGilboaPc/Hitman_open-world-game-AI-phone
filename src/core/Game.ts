@@ -11,6 +11,9 @@ import { Player } from '../characters/Player';
 import { ThirdPersonCamera } from '../camera/ThirdPersonCamera';
 import { TouchControls } from '../ui/TouchControls';
 import { UI } from '../ui/UI';
+import { AmbientNpc, type Behavior } from '../world/Ambient';
+import type { Opener } from '../world/Doors';
+import { AudioSystem } from '../audio/AudioSystem';
 
 type State = 'loading' | 'title' | 'play' | 'pause';
 
@@ -20,6 +23,8 @@ interface Actor {
   blob: THREE.Mesh;
   /** zone the actor stands in (null for the player: always rendered) */
   zone: string | null;
+  /** ambient behaviour (NPCs only) */
+  npc?: AmbientNpc;
 }
 
 /** How close the player must be to a locked door for the "Locked" prompt. */
@@ -66,6 +71,11 @@ export class Game {
   private lightTmp = new THREE.Color();
   private params = new URLSearchParams(location.search);
   private frameCount = 0;
+  private npcs: AmbientNpc[] = [];
+  private openers: Opener[] = [];
+  private openerPool: Opener[] = [];
+  private hiddenTick = 0;
+  private audio = new AudioSystem();
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
     this.settings = loadSettings();
@@ -116,6 +126,9 @@ export class Game {
       const character = new Character(object, clips, MODEL_YAW);
       this.scene.add(character.root);
       this.player = new Player(character, this.hotel.collision);
+      this.player.ceilingAt = (p) => this.hotel.ceilingAt(p);
+      this.player.onEvent = (e, k) => this.audio.playerEvent(e, k, this.surfaceAt(this.player.position));
+      this.hotel.doors.onEvent = (d, e) => this.audio.doorEvent(e, d.def.center, !!d.def.glass);
       this.actors.push({ character, id: 'agent', blob: this.makeBlob(character.root), zone: null });
       const sp = this.hotel.manifest.spawn;
       this.player.teleport(new THREE.Vector3(...sp.position), sp.rotY + MANIFEST_YAW);
@@ -125,6 +138,7 @@ export class Game {
       // ambient NPCs of the zones loaded so far (static idle performances, no AI in this milestone)
       await Promise.all([...this.hotel.zones.values()].filter((z) => z.loaded).map((z) => this.spawnNpcs(z.id)));
       this.hotel.elevators.onTravel = (dy, done) => void this.elevatorRide(dy, done);
+      this.hotel.elevators.onChime = (at) => this.audio.chime(at);
 
       this.setupLights();
       this.renderer.configure(this.profile, this.scene, this.cam.camera, this.settings.exposure);
@@ -180,11 +194,16 @@ export class Game {
     const ch = new Character(o, c, MODEL_YAW);
     ch.root.position.set(...n.position);
     ch.root.rotation.y = n.rotY + MANIFEST_YAW;
-    ch.play(c.has(n.anim) ? n.anim : 'idle', 0);
-    // desynchronise idles
-    ch.mixer.update(Math.random() * 5);
+    const behavior: Behavior = n.behavior ?? { type: 'idle' };
+    const npc = new AmbientNpc(n.id, ch, behavior, c.has(n.anim) ? n.anim : 'idle', n.zone, {
+      collision: this.hotel.collision,
+      doors: this.hotel.doors,
+      yawOffset: MANIFEST_YAW,
+      zoneAt: (p, prev) => this.hotel.zoneAt(p, prev),
+    });
+    this.npcs.push(npc);
     this.scene.add(ch.root);
-    this.actors.push({ character: ch, id: n.id, blob: this.makeBlob(ch.root), zone: n.zone });
+    this.actors.push({ character: ch, id: n.id, blob: this.makeBlob(ch.root), zone: n.zone, npc });
   }
 
   /** Elevator ride: fade out, move the player (and camera) by dy with the car, fade back in. */
@@ -295,6 +314,8 @@ export class Game {
 
   // ------------------------------------------------------------------------------------------
   private startPlay(): void {
+    // browsers only allow audio after a user gesture; "Free Roam" is one
+    this.audio.unlock();
     this.ui.showTitle(false);
     this.ui.showPause(false);
     this.ui.showHUD(true);
@@ -309,7 +330,7 @@ export class Game {
     this.cam.yaw = sp.rotY;
     this.cam.pitch = 0.12;
     this.cam.snapTo(this.player.position);
-    this.ui.setHint(this.touch ? 'Left thumb to move · right thumb to look' : 'WASD to move · mouse to look · Shift run · C crouch');
+    this.ui.setHint(this.touch ? 'Left thumb to move · right thumb to look' : 'WASD to move · mouse to look · Shift run · Space jump · C crouch');
     window.setTimeout(() => this.ui.setHint(''), 7000);
     this.tryFullscreen();
   }
@@ -328,6 +349,7 @@ export class Game {
     if (this.state !== 'play' && this.state !== 'pause') return;
     this.state = p ? 'pause' : 'play';
     this.input.enabled = !p;
+    this.audio.setPaused(p);
     this.ui.showPause(p);
     this.touch?.show(!p);
     if (p) this.input.releasePointer();
@@ -366,8 +388,14 @@ export class Game {
     this.input.update();
     if (this.state === 'play') {
       if (this.input.consumeCrouch()) {
-        this.player.toggleCrouch();
+        const wasCrouched = this.player.stance === 'crouch';
+        if (!this.player.toggleCrouch() && wasCrouched) this.ui.toast('No room to stand up here');
         this.touch?.setCrouched(this.player.stance === 'crouch');
+      }
+      if (this.input.consumeJump() && !this.travelling) {
+        const wasCrouched = this.player.stance === 'crouch';
+        this.player.jump();
+        if (wasCrouched) this.touch?.setCrouched(this.player.stance === 'crouch');
       }
       if (this.input.consumeInteract()) this.interact();
       const look = this.input.consumeLook();
@@ -381,22 +409,28 @@ export class Game {
       this.cam.setCrouched(crouched);
       this.cam.ceiling = this.ceilingAt(this.player.position);
       this.cam.update(dt, this.player.position, look.x, look.y, crouched);
+      // if the camera has to come right up to the character (a tight corner), fade it out
+      this.player.character.setOpacity(1 - this.cam.closeness());
       this.ui.setStance(crouched ? 'Crouched' : this.player.running && this.player.speed > 2 ? 'Running' : '');
+      this.audio.setListener(this.cam.camera, this.playerZone);
       this.ui.setLocation(this.locationLabel(), 'Hotel Aurelian');
       this.updatePrompt();
     } else if (this.state === 'title') {
       this.titleCamera(dt);
       this.input.consumeLook();
       this.input.consumeCrouch();
+      this.input.consumeJump();
     } else {
       this.input.consumeLook();
+      this.input.consumeJump();
     }
 
     if (this.player) {
       const p = this.player.position;
       // world systems keep running while paused so doors do not freeze half-open
       if (this.state !== 'pause') {
-        this.hotel.doors.update(dt, p);
+        this.updateNpcs(dt, p);
+        this.hotel.doors.update(dt, this.collectOpeners(p));
         this.hotel.elevators.update(dt, p);
       }
       this.playerZone = this.hotel.zoneAt(p, this.playerZone) ?? this.playerZone;
@@ -407,7 +441,14 @@ export class Game {
       if (this.state !== 'pause') {
         const step = this.profile.farAnimStep;
         for (const a of this.actors) {
-          const shown = a.zone === null ? !this.hidePlayer : vis.has(a.zone);
+          if (a.npc) a.zone = a.npc.zone;
+          let shown = a.zone === null ? !this.hidePlayer : vis.has(a.zone);
+          // the camera passing through somebody: hide them rather than show their insides
+          if (shown && a.npc && a.character.root.position.distanceToSquared(this.cam.camera.position) < 0.3) {
+            const cp0 = this.cam.camera.position;
+            const rp = a.character.root.position;
+            if (cp0.y > rp.y - 0.1 && cp0.y < rp.y + 1.9) shown = false;
+          }
           a.character.root.visible = shown;
           if (!shown) continue;
           // distant characters animate at a reduced rate on mobile
@@ -436,6 +477,44 @@ export class Game {
       this.statsTimer = 0;
       this.ui.setStats(this.settings.showStats ? this.perf.report(this.profile.label) : null);
     }
+  }
+
+  /** Ambient NPC behaviours. NPCs in zones nobody can see tick at ~4 Hz. */
+  private updateNpcs(dt: number, player: THREE.Vector3): void {
+    this.hiddenTick += dt;
+    const coarse = this.hiddenTick >= 0.25;
+    for (const n of this.npcs) {
+      const seen = n.zone !== null && this.hotel.visible.has(n.zone);
+      if (seen) n.update(dt, player);
+      else if (coarse) n.update(this.hiddenTick, player);
+    }
+    if (coarse) this.hiddenTick = 0;
+  }
+
+  /** The player and every walking NPC can open doors. */
+  private collectOpeners(p: THREE.Vector3): Opener[] {
+    const list = this.openers;
+    list.length = 0;
+    const take = (i: number) => (this.openerPool[i] ??= { x: 0, y: 0, z: 0, r: 0.3 });
+    const me = take(0);
+    me.x = p.x;
+    me.y = p.y;
+    me.z = p.z;
+    me.r = 0.3;
+    list.push(me);
+    let k = 1;
+    for (const n of this.npcs) if (n.walking) list.push(n.opener(take(k++)));
+    return list;
+  }
+
+  /** Floor material under a point, for footstep sounds. */
+  private surfaceAt(p: THREE.Vector3): 'marble' | 'carpet' | 'wood' | 'tile' {
+    const z = this.playerZone;
+    if (z === 'upper' || z === 'room101' || z === 'room102' || z === 'suite') return 'carpet';
+    if (z === 'bar') return 'wood';
+    if (z === 'kitchen' || z === 'service' || z === 'housekeeping') return 'tile';
+    if (z === 'lobby' && p.y > 2) return 'carpet';
+    return 'marble';
   }
 
   /** Lowest ceiling above the player (manifest regions: mezzanine soffit, coffer, rooms...). */
@@ -527,6 +606,20 @@ export class Game {
         this.input.touchRun = run;
       },
       crouch: () => (this.input.crouchToggled = true),
+      jump: () => (this.input.jumpPressed = true),
+      orbit: (yaw: number, pitch: number) => {
+        this.cam.yaw = yaw;
+        this.cam.pitch = pitch;
+      },
+      camera: () => ({
+        ...this.cam.camera.position,
+        boom: this.cam.boom,
+        closeness: this.cam.closeness(),
+        zone: this.hotel.cameraZone,
+      }),
+      air: () => ({ air: this.player.air, y: this.player.position.y, stance: this.player.stance }),
+      npcs: () => this.npcs.map((n) => ({ id: n.id, x: +n.position.x.toFixed(2), z: +n.position.z.toFixed(2), zone: n.zone, walking: n.walking, anim: n.character.currentName })),
+      audio: () => this.audio.debug(),
       player: () => ({ ...this.player.position, yaw: this.player.yaw, anim: this.player.character.currentName }),
       stats: () => this.perf.report(this.profile.label),
       info: () => ({
@@ -544,7 +637,7 @@ export class Game {
         travelling: this.travelling,
       }),
       interact: () => (this.input.interactPressed = true),
-      doors: () => [...this.hotel.doors.doors.values()].map((d) => ({ id: d.def.id, t: +d.t.toFixed(2), locked: !!d.def.locked })),
+      doors: () => [...this.hotel.doors.doors.values()].map((d) => ({ id: d.def.id, t: +d.t.toFixed(2), locked: !!d.def.locked, sign: d.sign, swing: d.def.swing ?? 'double', blocked: d.blocked })),
       elevators: () => this.hotel.elevators.cars.map((c) => ({ id: c.def.id, floor: c.floor, phase: c.phase })),
       waitLoaded: () =>
         new Promise<boolean>((res) => {

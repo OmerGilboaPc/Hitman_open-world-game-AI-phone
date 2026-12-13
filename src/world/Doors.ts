@@ -1,20 +1,35 @@
 import * as THREE from 'three';
-import type { CollisionWorld } from './Collision';
+import type { CollisionWorld, Slab } from './Collision';
 
 /**
- * Hotel doors: hinged swing doors that open automatically when the player approaches (away from
- * the player, like a real push door), sliding elevator landing doors driven by the elevator
- * system, and locked doors that only report their name.
+ * Hotel doors.
  *
- * Each door has one collider (kind "door") spanning its opening; it is switched off while the
- * door is open and on again once it has closed.
+ * - Hinged doors rotate about their real hinge line (the leaf node's origin is on the hinge, on the
+ *   leaf's swing-side face, so the leaf never cuts into its jamb or frame).
+ * - `swing: "single"` doors open one way only, the architecturally correct way (guest rooms swing
+ *   into the room, the bar's doors into the bar...). `swing: "double"` doors are double-acting
+ *   (the kitchen's service doors) and open away from whoever pushes them.
+ * - While a leaf is off its frame it is a physical obstacle (a thin slab in the collision world) for
+ *   the player, and for the camera; it stops instead of passing through a person standing in its
+ *   sweep, and never closes onto someone in the doorway.
+ * - Anyone can open an unlocked automatic door: the player and walking NPCs are "openers".
+ * - Sliding doors (elevator landings) are driven remotely by the elevator system.
+ * - Locked doors keep their collider and only report their name.
+ *
+ * Each door also has one collider (kind "door") spanning its opening, enabled while it is shut.
  */
 
 export interface DoorLeafDef {
   node: string;
   hinge?: [number, number, number];
+  /** Open angle (radians, rotation about +Y; the sign gives the authored swing direction). */
   open?: number;
   slide?: [number, number, number];
+  /** Closed-leaf direction from the hinge to the free edge (game XZ, unit). */
+  dir?: [number, number];
+  width?: number;
+  thick?: number;
+  height?: number;
 }
 
 export interface DoorDef {
@@ -29,12 +44,15 @@ export interface DoorDef {
   locked?: boolean;
   auto?: boolean;
   glass?: boolean;
+  /** "single": opens only toward its authored side. "double": double-acting. Default "double". */
+  swing?: 'single' | 'double';
 }
 
 interface Leaf {
   def: DoorLeafDef;
   obj: THREE.Object3D | null;
   base: THREE.Vector3;
+  slab: Slab | null;
 }
 
 export interface DoorState {
@@ -43,16 +61,34 @@ export interface DoorState {
   /** 0 closed .. 1 open (eased when applied) */
   t: number;
   target: 0 | 1;
-  /** +1 or -1: swing direction chosen when opening (away from the opener) */
+  /** +1 or -1: swing direction (fixed for single doors; away from the opener for double doors) */
   sign: number;
-  /** seconds the opener has been away */
+  /** seconds since the last opener left */
   away: number;
   /** remote open request (elevators) */
   hold: boolean;
+  /** the leaf is stopped by someone in its sweep */
+  blocked: boolean;
+  /** direction of travel last frame: +1 opening, -1 closing, 0 at rest */
+  moving: number;
 }
 
-const SPEED_SWING = 1.6; // full open in ~0.6 s
-const SPEED_SLIDE = 1.25;
+/** Someone who can open doors (and who doors must not pass through). */
+export interface Opener {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+}
+
+export type DoorEvent = 'open' | 'close' | 'latch';
+
+/** Seconds for a full swing. Door closers bring a leaf back more slowly than it is pushed open. */
+export const OPEN_TIME = 0.85;
+export const CLOSE_TIME = 1.15;
+const SLIDE_SPEED = 1.25;
+/** How long a door waits after the last opener left before closing. */
+const CLOSE_DELAY = 0.8;
 
 /**
  * Swing sign that opens a leaf away from a person standing at (px, pz).
@@ -77,24 +113,80 @@ export function swingSignAwayFrom(
   return tipSide === personSide ? -1 : 1;
 }
 
+/** Ease for the swing: smooth start, smooth stop. */
 const ease = (t: number) => t * t * (3 - 2 * t);
+
+/** Leaf angle (radians) for a door state. */
+export function leafAngle(l: DoorLeafDef, sign: number, t: number): number {
+  return (l.open ?? 0) * sign * ease(t);
+}
+
+/** Closed direction of a leaf (falls back to hinge -> door centre for older manifests). */
+function leafDir(l: DoorLeafDef, center: [number, number, number]): [number, number] {
+  if (l.dir) return l.dir;
+  const h = l.hinge ?? center;
+  const dx = center[0] - h[0];
+  const dz = center[2] - h[2];
+  const len = Math.hypot(dx, dz) || 1;
+  return [dx / len, dz / len];
+}
+
+/** XZ segment occupied by a leaf at angle `ang`: hinge -> free edge. */
+export function leafSegment(
+  l: DoorLeafDef, center: [number, number, number], ang: number,
+): [number, number, number, number] {
+  const h = l.hinge ?? center;
+  const [dx, dz] = leafDir(l, center);
+  const w = l.width ?? Math.max(0.5, Math.hypot(center[0] - h[0], center[2] - h[2]) * 2);
+  const c = Math.cos(ang);
+  const s = Math.sin(ang);
+  const tx = dx * c + dz * s;
+  const tz = -dx * s + dz * c;
+  return [h[0], h[2], h[0] + tx * w, h[2] + tz * w];
+}
+
+function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
+  const ux = bx - ax;
+  const uz = bz - az;
+  const l2 = ux * ux + uz * uz;
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * ux + (pz - az) * uz) / l2)) : 0;
+  return Math.hypot(px - (ax + ux * t), pz - (az + uz * t));
+}
 
 export class DoorSystem {
   readonly doors = new Map<string, DoorState>();
   /** zones whose geometry is loaded; doors into unloaded zones stay shut */
   loadedZones = new Set<string>();
+  /** Sound hook: a door started opening / started closing / latched shut. */
+  onEvent: (d: DoorState, e: DoorEvent) => void = () => undefined;
 
   constructor(defs: DoorDef[], private collision: CollisionWorld) {
     for (const def of defs) {
-      this.doors.set(def.id, {
+      const d: DoorState = {
         def,
-        leaves: def.leaves.map((l) => ({ def: l, obj: null, base: new THREE.Vector3() })),
+        leaves: def.leaves.map((l) => ({ def: l, obj: null, base: new THREE.Vector3(), slab: null })),
         t: 0,
         target: 0,
         sign: 1,
         away: 0,
         hold: false,
-      });
+        blocked: false,
+        moving: 0,
+      };
+      if (def.kind === 'swing') {
+        for (const l of d.leaves) {
+          const h = l.def.hinge ?? def.center;
+          l.slab = {
+            ax: 0, az: 0, bx: 0, bz: 0,
+            r: (l.def.thick ?? 0.05) / 2,
+            y0: h[1],
+            y1: h[1] + (l.def.height ?? 2.1),
+            active: false,
+          };
+          collision.slabs.push(l.slab);
+        }
+      }
+      this.doors.set(def.id, d);
     }
   }
 
@@ -129,6 +221,12 @@ export class DoorSystem {
     return !d || d.t <= 0;
   }
 
+  /** Open far enough to walk through (NPC routes wait for this). */
+  isPassable(id: string): boolean {
+    const d = this.doors.get(id);
+    return !d || d.t >= 0.8;
+  }
+
   /** Remote control (elevator landing doors). */
   setHeld(id: string, open: boolean): void {
     const d = this.doors.get(id);
@@ -157,44 +255,115 @@ export class DoorSystem {
     return best;
   }
 
-  update(dt: number, player: THREE.Vector3, playerRadius = 0.3): void {
+  /** Which side of the door plane a point is on, relative to the authored swing side (+1 = swing side). */
+  private sideOf(d: DoorState, x: number, z: number): number {
+    const l = d.leaves[0]?.def;
+    if (!l?.hinge || l.open === undefined) return 0;
+    const c = d.def.center;
+    // a point just off the leaf tip at the open angle lies on the swing side
+    const [ax, az, bx, bz] = leafSegment(l, c, l.open * 0.5);
+    const mx = (ax + bx) / 2;
+    const mz = (az + bz) / 2;
+    const [dx, dz] = leafDir(l, c);
+    const nx = -dz;
+    const nz = dx;
+    const swingSide = Math.sign((mx - c[0]) * nx + (mz - c[2]) * nz);
+    return Math.sign((x - c[0]) * nx + (z - c[2]) * nz) * swingSide;
+  }
+
+  /**
+   * Advance all doors. `openers` are the player (first) and walking NPCs; a single Vector3 is
+   * accepted for the player alone.
+   */
+  update(dt: number, openers: Opener[] | THREE.Vector3, playerRadius = 0.3): void {
+    const list: Opener[] = openers instanceof THREE.Vector3
+      ? [{ x: openers.x, y: openers.y, z: openers.z, r: playerRadius }]
+      : openers;
     for (const d of this.doors.values()) {
       const def = d.def;
       const usable = this.usable(d);
+      const c = def.center;
       if (def.auto !== false && usable) {
-        const c = def.center;
-        const near = Math.abs(player.y - c[1]) < 1.6 && Math.hypot(player.x - c[0], player.z - c[2]) < def.radius;
+        let near: Opener | null = null;
+        let nearD = Infinity;
+        for (const o of list) {
+          if (Math.abs(o.y - c[1]) > 1.6) continue;
+          const dist = Math.hypot(o.x - c[0], o.z - c[2]);
+          // people on the side the door swings toward are met a little earlier, so the leaf is
+          // already out of their way when they arrive
+          const reach = def.swing === 'single' && this.sideOf(d, o.x, o.z) > 0 ? def.radius + 0.6 : def.radius;
+          if (dist < reach && dist < nearD) {
+            near = o;
+            nearD = dist;
+          }
+        }
         if (near) {
           d.away = 0;
           if (d.target === 0 && d.t <= 0.05 && def.kind === 'swing') {
-            const l0 = d.leaves[0]?.def;
-            if (l0?.hinge && l0.open !== undefined) {
-              d.sign = swingSignAwayFrom([l0.hinge[0], l0.hinge[2]], [c[0], c[2]], l0.open, player.x, player.z);
+            if (def.swing === 'single') d.sign = 1;
+            else {
+              const l0 = d.leaves[0]?.def;
+              if (l0?.hinge && l0.open !== undefined) {
+                d.sign = swingSignAwayFrom([l0.hinge[0], l0.hinge[2]], [c[0], c[2]], l0.open, near.x, near.z);
+              }
             }
           }
           d.target = 1;
         } else {
           d.away += dt;
-          if (d.away > 0.6) d.target = 0;
+          if (d.away > CLOSE_DELAY) d.target = 0;
         }
       } else if (def.auto === false) {
         d.target = d.hold && usable ? 1 : 0;
       } else {
         d.target = 0;
       }
-      // never close onto the player
-      if (d.target === 0 && d.t > 0 && this.overlapsCollider(def.collider, player, playerRadius)) d.target = 1;
+      // never close onto someone standing in the doorway
+      if (d.target === 0 && d.t > 0) {
+        for (const o of list) {
+          if (this.overlapsCollider(def.collider, o, o.r)) {
+            d.target = 1;
+            break;
+          }
+        }
+      }
 
-      const speed = def.kind === 'slide' ? SPEED_SLIDE : SPEED_SWING;
       const prev = d.t;
-      if (d.target === 1) d.t = Math.min(1, d.t + dt * speed);
-      else d.t = Math.max(0, d.t - dt * speed);
+      let next: number;
+      if (def.kind === 'slide') {
+        next = d.target === 1 ? Math.min(1, d.t + dt * SLIDE_SPEED) : Math.max(0, d.t - dt * SLIDE_SPEED);
+      } else {
+        next = d.target === 1 ? Math.min(1, d.t + dt / OPEN_TIME) : Math.max(0, d.t - dt / CLOSE_TIME);
+      }
+      // a swinging leaf stops rather than pass through a person in its sweep
+      d.blocked = false;
+      if (def.kind === 'swing' && next !== prev) {
+        for (const l of d.leaves) {
+          if (!l.def.hinge) continue;
+          const a1 = leafAngle(l.def, d.sign, next);
+          const a0 = leafAngle(l.def, d.sign, prev);
+          for (const o of list) {
+            if (Math.abs(o.y - l.def.hinge[1]) > 1.6) continue;
+            const r = o.r + (l.def.thick ?? 0.05) / 2 + 0.03;
+            const s1 = leafSegment(l.def, c, a1);
+            const s0 = leafSegment(l.def, c, a0);
+            if (segDist(o.x, o.z, ...s1) < r && segDist(o.x, o.z, ...s0) >= r) d.blocked = true;
+          }
+        }
+        if (d.blocked) next = prev;
+      }
+      d.t = next;
+      const moving = Math.sign(d.t - prev);
+      if (moving > 0 && d.moving <= 0) this.onEvent(d, 'open');
+      else if (moving < 0 && d.moving >= 0) this.onEvent(d, 'close');
+      if (prev > 0 && d.t === 0) this.onEvent(d, 'latch');
+      if (moving !== 0 || !d.blocked) d.moving = moving;
       this.collision.setEnabled(def.collider, d.t <= 0.0);
       if (d.t !== prev || d.t === 0) this.apply(d);
     }
   }
 
-  private overlapsCollider(index: number, p: THREE.Vector3, r: number): boolean {
+  private overlapsCollider(index: number, p: Opener, r: number): boolean {
     const b = this.collision.boxes[index];
     if (!b) return false;
     return (
@@ -206,10 +375,19 @@ export class DoorSystem {
   private apply(d: DoorState): void {
     const k = ease(d.t);
     for (const l of d.leaves) {
-      if (!l.obj) continue;
       if (d.def.kind === 'swing') {
-        l.obj.rotation.y = (l.def.open ?? 0) * d.sign * k;
-      } else if (l.def.slide) {
+        const ang = (l.def.open ?? 0) * d.sign * k;
+        if (l.obj) l.obj.rotation.y = ang;
+        if (l.slab && l.def.hinge) {
+          // the closed leaf is covered by the doorway collider; once it moves it is its own obstacle
+          const [ax, az, bx, bz] = leafSegment(l.def, d.def.center, ang);
+          l.slab.ax = ax;
+          l.slab.az = az;
+          l.slab.bx = bx;
+          l.slab.bz = bz;
+          l.slab.active = d.t > 0 && !!l.obj;
+        }
+      } else if (l.obj && l.def.slide) {
         l.obj.position.set(
           l.base.x + l.def.slide[0] * k,
           l.base.y + l.def.slide[1] * k,

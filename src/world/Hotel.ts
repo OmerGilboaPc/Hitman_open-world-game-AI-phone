@@ -5,6 +5,7 @@ import { patchStaticMaterial, type ProbeBox } from '../render/StaticMaterial';
 import { CollisionWorld, type AABB, type Walkable } from './Collision';
 import { DoorSystem, type DoorDef } from './Doors';
 import { ElevatorSystem, type ElevatorDef } from './Elevators';
+import type { Behavior } from './Ambient';
 import { ceilingAt, visibleZones, zoneAt, type CeilingRegion, type PortalDef, type ZoneDef } from './Zones';
 
 /**
@@ -26,6 +27,8 @@ export interface NpcSpawn {
   position: [number, number, number];
   rotY: number;
   zone: string;
+  /** ambient behaviour (phase 3); idle variation when absent */
+  behavior?: Behavior;
 }
 
 /** Irradiance sampled from the bake on a horizontal grid; used to light dynamic characters. */

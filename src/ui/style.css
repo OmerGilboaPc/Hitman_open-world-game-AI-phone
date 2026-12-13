@@ -231,7 +231,9 @@ html, body {
 .tbtn-inv { width: 52px; height: 52px; top: calc(12px + var(--safe-t)); right: calc(70px + var(--safe-r)); }
 .tbtn-run { right: calc(26px + var(--safe-r)); bottom: calc(30px + var(--safe-b)); width: 72px; height: 72px; }
 .tbtn-crouch { right: calc(112px + var(--safe-r)); bottom: calc(22px + var(--safe-b)); }
-.tbtn-action { right: calc(34px + var(--safe-r)); bottom: calc(118px + var(--safe-b)); }
+/* Jump sits right above Run (thumb rolls from Run to Jump); Action moves to the outer arc */
+.tbtn-jump { right: calc(30px + var(--safe-r)); bottom: calc(118px + var(--safe-b)); width: 68px; height: 68px; }
+.tbtn-action { right: calc(194px + var(--safe-r)); bottom: calc(36px + var(--safe-b)); width: 56px; height: 56px; }
 .tbtn-interact { right: calc(112px + var(--safe-r)); bottom: calc(104px + var(--safe-b)); width: 70px; height: 70px; border-color: #fff; }
 body.touch .hud-hint { bottom: calc(16px + var(--safe-b)); }
 

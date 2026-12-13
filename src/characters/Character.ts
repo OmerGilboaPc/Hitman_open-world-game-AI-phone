@@ -1,11 +1,9 @@
 import * as THREE from 'three';
 
 /**
- * A skinned character instance with an animation controller.
- *
- * Base layer: one looping clip at a time with cross-fades (idle / walk / run / crouch_idle ...).
- * Additive layer: a leg-cycle derived from the walk, layered on top of crouch_idle to produce a
- * crouched walk (the source library has crouch idle/in/out but no crouch locomotion).
+ * A skinned character instance with an animation controller: one clip at a time with
+ * cross-fades (idle / walk / run / crouch_walk / jump ...), looping or played once.
+ * Derived clips (crouch transitions, grounded crouch walk, jump poses) come from ProceduralClips.
  */
 export class Character {
   readonly root = new THREE.Group();
@@ -13,13 +11,12 @@ export class Character {
   private actions = new Map<string, THREE.AnimationAction>();
   private current: THREE.AnimationAction | null = null;
   currentName = '';
-  private crouchWalk?: THREE.AnimationAction;
-  private crouchWalkWeight = 0;
   private materials: THREE.MeshStandardMaterial[] = [];
   private baseColors: THREE.Color[] = [];
   /** Natural ground speed of locomotion clips (m/s at timeScale 1), measured from foot motion. */
   readonly clipSpeed = new Map<string, number>();
   private lightColor = new THREE.Color(1, 1, 1);
+  private opacity = 1;
 
   constructor(readonly model: THREE.Object3D, readonly clips: Map<string, THREE.AnimationClip>, modelYaw = 0) {
     model.rotation.y = modelYaw;
@@ -34,27 +31,9 @@ export class Character {
         this.baseColors.push((mat as THREE.MeshStandardMaterial).color.clone());
       }
     });
-    for (const name of ['walk', 'walk_slow', 'run']) {
+    for (const name of ['walk', 'walk_slow', 'walk_stroll', 'run', 'crouch_walk']) {
       const c = clips.get(name);
       if (c) this.clipSpeed.set(name, measureClipSpeed(model, c));
-    }
-    const walk = clips.get('walk_slow') ?? clips.get('walk');
-    const crouch = clips.get('crouch_idle');
-    if (walk && crouch) {
-      // leg swing only (pelvis/spine would tip the whole crouched body), expressed relative to
-      // the standing idle pose so the delta is "how far the leg swings from neutral"
-      const legs = walk.tracks.filter((t) => /(Thigh|Calf|Foot|Toe0?)\.quaternion$/.test(t.name));
-      const legClip = new THREE.AnimationClip('crouch_walk_add', walk.duration, legs.map((t) => t.clone()));
-      const idle = clips.get('idle');
-      const ref = idle
-        ? new THREE.AnimationClip('ref', idle.duration, idle.tracks.filter((t) => legs.some((l) => l.name === t.name)))
-        : undefined;
-      THREE.AnimationUtils.makeClipAdditive(legClip, 0, ref);
-      this.crouchWalk = this.mixer.clipAction(legClip);
-      this.crouchWalk.blendMode = THREE.AdditiveAnimationBlendMode;
-      this.crouchWalk.setEffectiveWeight(0);
-      this.crouchWalk.play();
-      this.clipSpeed.set('crouch_walk_add', (this.clipSpeed.get(walk.name) ?? 1.1) * 0.7);
     }
   }
 
@@ -69,7 +48,12 @@ export class Character {
     return a;
   }
 
-  play(name: string, fade = 0.25, timeScale = 1): void {
+  has(name: string): boolean {
+    return this.clips.has(name);
+  }
+
+  /** Cross-fade to a clip. `once` plays it a single time and holds the last frame. */
+  play(name: string, fade = 0.25, timeScale = 1, once = false, offset = 0): void {
     if (this.currentName === name) {
       if (this.current) this.current.timeScale = timeScale;
       return;
@@ -78,8 +62,11 @@ export class Character {
     if (!next) return;
     next.enabled = true;
     next.reset();
+    next.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
+    next.clampWhenFinished = once;
     next.setEffectiveWeight(1);
     next.timeScale = timeScale;
+    if (offset) next.time = offset % (next.getClip().duration || 1);
     next.play();
     if (this.current) next.crossFadeFrom(this.current, fade, false);
     this.current = next;
@@ -90,12 +77,36 @@ export class Character {
     if (this.current) this.current.timeScale = ts;
   }
 
-  /** 0..1 weight of the additive crouch leg cycle, with its playback rate. */
-  setCrouchWalk(weight: number, timeScale: number, dt: number): void {
-    if (!this.crouchWalk) return;
-    this.crouchWalkWeight += (weight * 0.75 - this.crouchWalkWeight) * Math.min(1, dt * 8);
-    this.crouchWalk.setEffectiveWeight(this.crouchWalkWeight);
-    this.crouchWalk.timeScale = timeScale;
+  /** Seconds left of the current clip (once-clips), or Infinity for loops. */
+  remaining(): number {
+    const a = this.current;
+    if (!a || a.loop !== THREE.LoopOnce) return Infinity;
+    return Math.max(0, (a.getClip().duration - a.time) / Math.max(1e-3, Math.abs(a.timeScale)));
+  }
+
+  /** Normalised playback position of the current clip (0..1). */
+  phase(): number {
+    const a = this.current;
+    return a ? a.time / (a.getClip().duration || 1) : 0;
+  }
+
+  /**
+   * Fade the whole character (the player when the camera is very close to it). Below ~0.05 it is
+   * hidden outright, which also skips its draw calls.
+   */
+  setOpacity(o: number): void {
+    if (Math.abs(o - this.opacity) < 0.01) return;
+    this.opacity = o;
+    this.model.visible = o > 0.05;
+    for (const m of this.materials) {
+      const fade = o < 0.999;
+      if (m.transparent !== fade) {
+        m.transparent = fade;
+        m.depthWrite = !fade;
+        m.needsUpdate = true;
+      }
+      m.opacity = o;
+    }
   }
 
   /** Tint/intensity from the baked light grid so characters match the lighting around them. */
