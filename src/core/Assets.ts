@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF, type GLTFLoaderPlugin, type GLTFParser } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
@@ -25,8 +25,12 @@ export class Assets {
   onProgress: ProgressFn = () => undefined;
   label = '';
 
+  /** textures referenced by URI, shared across glTF files (one download, one GPU upload) */
+  private sharedTextures = new Map<string, Promise<THREE.Texture>>();
+
   constructor() {
     this.gltf.setMeshoptDecoder(MeshoptDecoder);
+    this.gltf.register((parser) => new SharedTexturePlugin(parser, this.sharedTextures));
     this.json.setResponseType('json');
   }
 
@@ -68,5 +72,32 @@ export class Assets {
   async loadJSON<T>(path: string): Promise<T> {
     const url = assetUrl(path);
     return (await this.json.loadAsync(url, this.track(url))) as T;
+  }
+}
+
+/**
+ * The hotel's zones are separate glTF files that reference the same texture files (marble, walnut,
+ * fabrics...). GLTFLoader caches textures per file only; this plugin shares them across files by
+ * resolved URI + sampler so each texture is downloaded, decoded and uploaded once.
+ */
+class SharedTexturePlugin implements GLTFLoaderPlugin {
+  readonly name = 'AURELIAN_shared_textures';
+
+  constructor(private parser: GLTFParser, private cache: Map<string, Promise<THREE.Texture>>) {}
+
+  loadTexture(textureIndex: number): Promise<THREE.Texture> | null {
+    const json = this.parser.json;
+    const def = json.textures[textureIndex];
+    const src = json.images?.[def.source];
+    if (!src?.uri || src.uri.startsWith('data:')) return null;
+    const url = THREE.LoaderUtils.resolveURL(src.uri, this.parser.options.path);
+    const smp = def.sampler !== undefined ? json.samplers?.[def.sampler] ?? {} : {};
+    const key = `${url}|${smp.wrapS ?? 10497}|${smp.wrapT ?? 10497}|${smp.magFilter ?? ''}|${smp.minFilter ?? ''}`;
+    let p = this.cache.get(key);
+    if (!p) {
+      p = this.parser.loadTexture(textureIndex);
+      this.cache.set(key, p);
+    }
+    return p;
   }
 }

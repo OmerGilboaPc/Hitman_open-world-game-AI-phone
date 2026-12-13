@@ -3,7 +3,7 @@
 Each milestone ends with a playable build on GitHub Pages, screenshots, and an update to
 `PROJECT_STATE.md`. A milestone is reviewed before the next one starts.
 
-## Milestone 1 — Visual vertical slice (this milestone)
+## Milestone 1 — Visual vertical slice (done)
 
 - [x] Project setup: Vite + TypeScript + Three.js, GitHub Pages workflow, base-path aware assets
 - [x] Asset pipeline: licensed asset fetch (Poly Haven, ambientCG — CC0), Microsoft Rocketbox
@@ -17,13 +17,21 @@ Each milestone ends with a playable build on GitHub Pages, screenshots, and an u
 - [x] Touch controls (joystick, look, buttons, multitouch, safe areas, rotate hint) + desktop controls
 - [x] Title, loading, pause/settings, HUD
 - [x] Ambient NPCs (static performances only)
-- [ ] Review on a real iPhone (needs the user — not possible from the build environment)
+- [x] Review on a real iPhone (done by the user: ~60 FPS in Mobile and High profiles)
 
-## Milestone 2 — The hotel
+## Milestone 2 — The hotel (this milestone)
 
-Restaurant (*The Orangery*), *Bar 31*, kitchen, staff corridors, one guest floor, rooftop terrace.
-Streaming/loading per zone, doors, occlusion culling by zone, lightmap budget per zone,
-texture atlas/KTX2 (Basis) compression to cut memory on iOS.
+- [x] Zoned Blender build (one scene, 11 zones, per-zone lightmap atlases, probes and glTF files)
+- [x] Restaurant (*The Orangery*), *Bar 31*, kitchen, staff corridor, back office, security room,
+      service stair, first-floor corridor, rooms 101/102, Suite 103, housekeeping
+- [x] Functional doors (auto swing, locked), elevators between the two floors
+- [x] Zone streaming (lobby first, the rest in the background), portal culling by zone,
+      per-zone reflection probes, light grid for characters across the whole hotel
+- [x] Shared texture folder (each image uploaded once), conservative texture sizes for iOS
+- [x] 26 ambient NPCs (8 new Rocketbox characters, 3 new clips), zone-culled
+- [ ] Real-device review (needs the user)
+- Deferred: rooftop terrace (no new gameplay value yet — would only add map size);
+  KTX2/Basis compression (only if a real-device test shows memory pressure).
 
 ## Milestone 3 — NPC AI
 

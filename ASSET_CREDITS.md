@@ -66,7 +66,7 @@ SOFTWARE.
 | [Chandelier 01](https://polyhaven.com/a/Chandelier_01) | Kirill Sannikov | Poly Haven | CC0 1.0 | Secondary chandeliers |
 | [Modern Ceiling Lamp 01](https://polyhaven.com/a/modern_ceiling_lamp_01) | James Ray Cock | Poly Haven | CC0 1.0 | Reception pendants |
 | [Potted Plant 02](https://polyhaven.com/a/potted_plant_02) | Rico Cilliers | Poly Haven | CC0 1.0 | Potted plants |
-| [Potted Plant 04](https://polyhaven.com/a/potted_plant_04) | James Ray Cock | Poly Haven | CC0 1.0 | Evaluated; not used |
+| [Potted Plant 04](https://polyhaven.com/a/potted_plant_04) | James Ray Cock | Poly Haven | CC0 1.0 | Back-office desk plant (Milestone 2) |
 | [Antique Ceramic Vase 01](https://polyhaven.com/a/antique_ceramic_vase_01) | James Ray Cock | Poly Haven | CC0 1.0 | Large vases |
 | [Ceramic Vase 01](https://polyhaven.com/a/ceramic_vase_01) | James Ray Cock | Poly Haven | CC0 1.0 | Vases |
 | [Brass Vase 01](https://polyhaven.com/a/brass_vase_01) | Rico Cilliers | Poly Haven | CC0 1.0 | Brass vases |
@@ -103,10 +103,86 @@ SOFTWARE.
 |---|---|---|---|---|
 | [Neuer Zollhof](https://polyhaven.com/a/neuer_zollhof) | Greg Zaal | Poly Haven | CC0 1.0 | Exterior light for the bake, reflection, backdrop seen through the facade |
 
+## Milestone 2 additions (hotel expansion) — Poly Haven & ambientCG (CC0)
+
+All downloaded by `tools/fetch_assets.py` (licence read from the provider API/page and recorded in
+`asset-src/credits.json`). The Orangery checker floor reuses Marble021/Marble006 listed above.
+
+| Asset | Author(s) | Provider | Licence | Used for |
+|---|---|---|---|---|
+| [Dining Chair 02](https://polyhaven.com/a/dining_chair_02) | James Ray Cock | Poly Haven | CC0 1.0 | Restaurant dining chairs |
+| [Green Chair 01](https://polyhaven.com/a/GreenChair_01) | Kirill Sannikov | Poly Haven | CC0 1.0 | Restaurant/bar/office armchairs |
+| [Chandelier 02](https://polyhaven.com/a/Chandelier_02) | Kirill Sannikov | Poly Haven | CC0 1.0 | Restaurant and bar chandeliers |
+| [Tea Set 01](https://polyhaven.com/a/tea_set_01) | James Ray Cock, Rico Cilliers, Jurita Burger | Poly Haven | CC0 1.0 | Suite / lounge tea service |
+| [Ornate Mirror 01](https://polyhaven.com/a/ornate_mirror_01) | James Ray Cock | Poly Haven | CC0 1.0 | Bar and suite mirrors |
+| [Fancy Picture Frame 02](https://polyhaven.com/a/fancy_picture_frame_02) | Rob Tuytel, Rico Cilliers | Poly Haven | CC0 1.0 | Paintings (restaurant, upper corridor) |
+| [Vintage Cabinet 01](https://polyhaven.com/a/vintage_cabinet_01) | Rico Cilliers | Poly Haven | CC0 1.0 | Restaurant sideboard, suite cabinet |
+| [Potted Plant 01](https://polyhaven.com/a/potted_plant_01) | Rico Cilliers | Poly Haven | CC0 1.0 | Restaurant plants |
+| [Bar Chair Round 01](https://polyhaven.com/a/bar_chair_round_01) | Dairon Sanchez | Poly Haven | CC0 1.0 | Bar stools |
+| [Sofa 03](https://polyhaven.com/a/sofa_03) | Fran Calvente | Poly Haven | CC0 1.0 | Bar and suite sofas |
+| [Modern Arm Chair 01](https://polyhaven.com/a/modern_arm_chair_01) | Vibrant Nordic | Poly Haven | CC0 1.0 | Bar lounge and room armchairs |
+| [Cash Register 01](https://polyhaven.com/a/CashRegister_01) | Joe Seabuhr | Poly Haven | CC0 1.0 | Bar till |
+| [Brass Goblets](https://polyhaven.com/a/brass_goblets) | Tina | Poly Haven | CC0 1.0 | Bar counter goblets |
+| [Pot Enamel 01](https://polyhaven.com/a/pot_enamel_01) | Kuutti Siitonen | Poly Haven | CC0 1.0 | Kitchen pots |
+| [Brass Pan 01](https://polyhaven.com/a/brass_pan_01) | Rico Cilliers | Poly Haven | CC0 1.0 | Kitchen pans |
+| [Steel Frame Shelves 03](https://polyhaven.com/a/steel_frame_shelves_03) | Ulan Cabanilla | Poly Haven | CC0 1.0 | Kitchen and housekeeping shelving |
+| [Metal Stool 02](https://polyhaven.com/a/metal_stool_02) | Ulan Cabanilla | Poly Haven | CC0 1.0 | Staff-area stool |
+| [Plastic Crate 01](https://polyhaven.com/a/plastic_crate_01) | PierreB3D | Poly Haven | CC0 1.0 | Kitchen crates |
+| [Metal Office Desk](https://polyhaven.com/a/metal_office_desk) | Ulan Cabanilla | Poly Haven | CC0 1.0 | Back office and security desks |
+| [Desk Lamp Arm 01](https://polyhaven.com/a/desk_lamp_arm_01) | Yann Kervran, Kuutti Siitonen | Poly Haven | CC0 1.0 | Office and room desk lamps |
+| [Binder Notebook](https://polyhaven.com/a/binder_notebook) | DaDrood | Poly Haven | CC0 1.0 | Office binders |
+| [Stationery Supplies](https://polyhaven.com/a/stationery_supplies) | Mateusz Sadek | Poly Haven | CC0 1.0 | Office desk items |
+| [Wall Clock](https://polyhaven.com/a/wall_clock) | PierreB3D | Poly Haven | CC0 1.0 | Staff-area wall clock |
+| [Drawer Cabinet](https://polyhaven.com/a/drawer_cabinet) | Ulan Cabanilla | Poly Haven | CC0 1.0 | Office filing |
+| [Television 02](https://polyhaven.com/a/television_02) | Benny Weimer | Poly Haven | CC0 1.0 | Guest-room televisions |
+| [Classic Nightstand 01](https://polyhaven.com/a/ClassicNightstand_01) | Kirill Sannikov | Poly Haven | CC0 1.0 | Guest-room nightstands |
+| [Gothic Commode 01](https://polyhaven.com/a/GothicCommode_01) | Kirill Sannikov | Poly Haven | CC0 1.0 | Guest-room and suite commodes |
+| [Mantel Clock 01](https://polyhaven.com/a/mantel_clock_01) | Yann Kervran, Rico Cilliers | Poly Haven | CC0 1.0 | Bar fireplace clock |
+| [Side Table 01](https://polyhaven.com/a/side_table_01) | James Ray Cock | Poly Haven | CC0 1.0 | Guest-room side tables |
+| [Hanging Picture Frame 03](https://polyhaven.com/a/hanging_picture_frame_03) | James Ray Cock | Poly Haven | CC0 1.0 | Guest-room pictures |
+| [Wicker Basket 02](https://polyhaven.com/a/wicker_basket_02) | Kuutti Siitonen | Poly Haven | CC0 1.0 | Housekeeping baskets |
+| [Multi Cleaner Bottle](https://polyhaven.com/a/multi_cleaner_bottle) | James Ray Cock | Poly Haven | CC0 1.0 | Housekeeping cleaning supplies |
+| [Industrial Storage Cart](https://polyhaven.com/a/industrial_storage_cart) | Jule Bielitz | Poly Haven | CC0 1.0 | Housekeeping trolley |
+| [Classic Laptop](https://polyhaven.com/a/classic_laptop) | Arrangemonk | Poly Haven | CC0 1.0 | Back-office laptop |
+| [Herringbone Parquet](https://polyhaven.com/a/herringbone_parquet) | Jenelle van Heerden, Sergej Majboroda | Poly Haven | CC0 1.0 | Bar and suite parquet floors |
+| [Rough Linen](https://polyhaven.com/a/rough_linen) | colormass, Rico Cilliers | Poly Haven | CC0 1.0 | Bed linen, tablecloths |
+| [Quatrefoil Jacquard Fabric](https://polyhaven.com/a/quatrefoil_jacquard_fabric) | colormass, Rico Cilliers | Poly Haven | CC0 1.0 | Jacquard wallcoverings (bar, rooms) |
+| [Brown Leather](https://polyhaven.com/a/brown_leather) | Rob Tuytel | Poly Haven | CC0 1.0 | Leather upholstery / bar padding |
+| [Rosewood Veneer1](https://polyhaven.com/a/rosewood_veneer1) | Jenelle van Heerden | Poly Haven | CC0 1.0 | Bar counter, office and room joinery |
+| [Terry Cloth](https://polyhaven.com/a/terry_cloth) | colormass, Rico Cilliers | Poly Haven | CC0 1.0 | Towels (housekeeping, bathrooms) |
+| [Carpet008](https://ambientcg.com/view?id=Carpet008) | Lennart Demes (ambientCG) | ambientCG | CC0 1.0 | Guest-room carpet |
+| [Carpet015](https://ambientcg.com/view?id=Carpet015) | Lennart Demes (ambientCG) | ambientCG | CC0 1.0 | Upper corridor carpet |
+| [Carpet012](https://ambientcg.com/view?id=Carpet012) | Lennart Demes (ambientCG) | ambientCG | CC0 1.0 | Office carpet |
+| [Tiles110](https://ambientcg.com/view?id=Tiles110) | Lennart Demes (ambientCG) | ambientCG | CC0 1.0 | Terrazzo (service areas) |
+| [Tiles010](https://ambientcg.com/view?id=Tiles010) | Lennart Demes (ambientCG) | ambientCG | CC0 1.0 | Kitchen subway wall tiles |
+| [Tiles043](https://ambientcg.com/view?id=Tiles043) | Lennart Demes (ambientCG) | ambientCG | CC0 1.0 | Kitchen floor tiles |
+| [Metal012](https://ambientcg.com/view?id=Metal012) | Lennart Demes (ambientCG) | ambientCG | CC0 1.0 | Stainless steel (kitchen equipment) |
+| [Wine Bottles 01](https://polyhaven.com/a/wine_bottles_01) | Rico Cilliers, Jurita Burger | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Steel Frame Shelves 01](https://polyhaven.com/a/steel_frame_shelves_01) | James Ray Cock | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Mounted Fluorescent Lights](https://polyhaven.com/a/mounted_fluorescent_lights) | Ulan Cabanilla | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+
+### Characters added in Milestone 2 — Microsoft Rocketbox (MIT, notice above)
+
+| In game | Rocketbox asset |
+|---|---|
+| Waiter | `Business_Male_06` |
+| Maître d' | `Business_Male_01` |
+| Bartender | `Business_Male_07` |
+| Chef | `Chef_Female_01` |
+| Security officer | `Security_Female_01` |
+| Housekeeper | `Female_Adult_02` |
+| Guest (female, B) | `Business_Female_03` |
+| Guest (male, B) | `Business_Male_05` |
+| Added clips (both libraries) | `m_/f_sit_table_idle_neutral_01`, `m_/f_drink_idle`, `m_/f_idle_waiting_01` |
+
 ## Original work in this repository
 
-- Hotel Aurelian lobby architecture (walls, floors, columns, reception desk, stair, mezzanine,
-  elevators, signage) — modelled procedurally in `tools/blender/build_lobby.py` for this project.
+- Hotel Aurelian architecture — lobby (walls, floors, columns, reception desk, stair, mezzanine,
+  elevators, signage), and in Milestone 2 the Orangery restaurant, Bar 31, kitchen, staff
+  corridor, back office, security room, service stair, first-floor corridor, guest rooms 101/102,
+  suite 103, housekeeping and the elevator cars — modelled procedurally in `tools/blender/hotel/`
+  for this project (counters, bars, kitchen equipment, beds, doors, windows, signage).
+- CCTV monitor images — rendered from the hotel scene itself by the build.
 - Hotel name, signage text, UI, icons (`public/icon.svg`) — original.
 - Lighting bakes, probe, backdrop re-projection — generated by the build tools from the assets above.
 

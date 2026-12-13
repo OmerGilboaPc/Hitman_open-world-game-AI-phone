@@ -15,6 +15,14 @@ export const CHARACTER_DEFS: Record<string, { file: string; gender: Gender; labe
   guest_female_a: { file: 'guest_female_a.glb', gender: 'female', label: 'Hotel guest' },
   receptionist: { file: 'receptionist.glb', gender: 'female', label: 'Receptionist' },
   guard: { file: 'guard.glb', gender: 'male', label: 'Security guard' },
+  guard_female: { file: 'guard_female.glb', gender: 'female', label: 'Security officer' },
+  waiter: { file: 'waiter.glb', gender: 'male', label: 'Waiter' },
+  maitre_d: { file: 'maitre_d.glb', gender: 'male', label: "Maître d'" },
+  bartender: { file: 'bartender.glb', gender: 'male', label: 'Bartender' },
+  chef: { file: 'chef.glb', gender: 'female', label: 'Chef' },
+  housekeeper: { file: 'housekeeper.glb', gender: 'female', label: 'Housekeeper' },
+  guest_female_b: { file: 'guest_female_b.glb', gender: 'female', label: 'Hotel guest' },
+  guest_male_b: { file: 'guest_male_b.glb', gender: 'male', label: 'Hotel guest' },
 };
 
 const DIR = 'assets/characters/';

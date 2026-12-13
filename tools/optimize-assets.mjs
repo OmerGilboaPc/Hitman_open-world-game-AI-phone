@@ -1,6 +1,6 @@
 // Optimise raw Blender exports (build/) into web-ready assets (public/assets/).
 //
-//   node tools/optimize-assets.mjs [lobby] [characters]
+//   node tools/optimize-assets.mjs [hotel] [lobby] [characters]
 //
 // Level:      dedup/prune, texture resize (props <= 512, hero floor/wall materials <= 1024) + WebP,
 //             meshopt compression with quantisation; lightmaps -> WebP; probe + backdrop copied.
@@ -12,6 +12,7 @@ import { dedup, prune, resample, textureCompress, meshopt, weld, simplifyPrimiti
 import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -160,5 +161,112 @@ async function optimiseCharacters() {
   }
 }
 
-if (all || which.has('lobby')) await optimiseLobby();
+/**
+ * Hotel (Milestone 2): one glTF per zone sharing a texture folder. Every texture is encoded once
+ * to WebP under tex/ (content-hashed name) and referenced by URI from all zones, so the runtime's
+ * SharedTexturePlugin uploads each image to the GPU once however many zones use it.
+ * Sizes are conservative for iOS memory: hero floor/wall surfaces 1024, everything else 512.
+ */
+async function optimiseHotel() {
+  const src = path.join(BUILD, 'hotel');
+  const gsrc = path.join(src, 'gltf');
+  const dst = path.join(OUT, 'hotel');
+  fs.rmSync(dst, { recursive: true, force: true });
+  fs.mkdirSync(path.join(dst, 'tex'), { recursive: true });
+  const manifest = JSON.parse(fs.readFileSync(path.join(src, 'manifest.json'), 'utf8'));
+  const HERO = /(marble014|marble021|marble006|checker|floor|parquet|wood_floor|wallstone|marble020|onyx|walnut)/i;
+  const encoded = new Map(); // source uri -> output uri
+  const bufs = new Map(); // output uri -> bytes
+  // Poly Haven props (…_diff_1k etc.): albedo 512, packed ARM / normal / roughness 256; small
+  // table-top items 256 throughout. Architectural materials: hero albedo 1024 (detail maps 512),
+  // others 512 (detail maps 256).
+  const SMALL = /(goblet|vase|binder|stationery|laptop|clock|tea_set|cleaner|suitcase|statue|bust|crate|brass_pan|pot_enamel|cash|desk_lamp|wicker|mantel)/i;
+  const texSize = (key) => {
+    const prop = /_(1k|2k)\b/i.test(key);
+    if (prop) {
+      if (SMALL.test(key)) return 256;
+      return /_diff_|_col|artwork_diff|canvas_diff|opacity/i.test(key) ? 512 : 256;
+    }
+    // architecture: detail maps (normal / roughness) carry less than albedo at phone resolution
+    const detail = /(_nrm|_rgh|_n\.|_nor)/i.test(key);
+    if (detail) return HERO.test(key) ? 512 : 256;
+    return HERO.test(key) ? 1024 : 512;
+  };
+  let texBytes = 0;
+  let gpuBytes = 0;
+  for (const [zone, zd] of Object.entries(manifest.zones)) {
+    const doc = await io.read(path.join(gsrc, zd.file));
+    await gradeTextures(doc);
+    simplifyHeavyProps(doc);
+    await doc.transform(dedup(), prune(), weld({}));
+    for (const tex of doc.getRoot().listTextures()) {
+      const key = tex.getURI() || tex.getName();
+      let uri = encoded.get(key);
+      if (!uri) {
+        const max = texSize(key);
+        const img = sharp(Buffer.from(tex.getImage()));
+        const meta = await img.metadata();
+        const hasAlpha = !!meta.hasAlpha && /alpha|opacity|leaf|leaves|plant/i.test(key + tex.getName());
+        let pipe = img.resize(max, max, { fit: 'inside', withoutEnlargement: true });
+        if (!hasAlpha) pipe = pipe.removeAlpha();
+        const buf = await pipe.webp({ quality: 86, alphaQuality: 90, effort: 5 }).toBuffer();
+        const hash = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 10);
+        const base = path.basename(key).replace(/\.[a-z0-9]+$/i, '').replace(/[^a-z0-9_-]/gi, '_');
+        uri = `tex/${base}-${hash}.webp`;
+        fs.writeFileSync(path.join(dst, uri), buf);
+        const m2 = await sharp(buf).metadata();
+        texBytes += buf.length;
+        gpuBytes += m2.width * m2.height * 4 * 1.33;
+        encoded.set(key, uri);
+        bufs.set(uri, new Uint8Array(buf));
+      }
+      // identical bytes for every texture sharing a URI (glTF-Transform refuses one URI for two images)
+      tex.setURI(uri).setMimeType('image/webp').setImage(bufs.get(uri));
+    }
+    await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+    const bin = zd.file.replace(/\.gltf$/, '.bin');
+    for (const b of doc.getRoot().listBuffers()) if (!b.getExtension?.('EXT_meshopt_compression')) b.setURI(bin);
+    const { json, resources } = await io.writeJSON(doc);
+    // images are written once above; only geometry buffers are per zone
+    json.images?.forEach((im) => delete im.bufferView);
+    fs.writeFileSync(path.join(dst, zd.file), JSON.stringify(json));
+    let zb = 0;
+    for (const [name, data] of Object.entries(resources)) {
+      if (name.endsWith('.webp') || name.startsWith('tex/')) continue;
+      fs.writeFileSync(path.join(dst, name), data);
+      zb += data.length;
+    }
+    console.log(`zone ${zone}: ${zd.file} + ${kb(zb)} geometry`);
+  }
+  console.log(`textures: ${encoded.size} unique, ${kb(texBytes)} on disk, ~${(gpuBytes / 1048576).toFixed(0)} MB GPU (RGBA8 + mips)`);
+  let lmBytes = 0;
+  for (const [atlas, meta] of Object.entries(manifest.lightmaps)) {
+    const out = `lm_${atlas}.webp`;
+    const from = path.join(gsrc, meta.file);
+    if (!fs.existsSync(from)) {
+      console.warn('missing lightmap', meta.file);
+      continue;
+    }
+    await sharp(from).webp({ nearLossless: true, quality: 70, effort: 6 }).toFile(path.join(dst, out));
+    meta.file = out;
+    lmBytes += size(path.join(dst, out));
+    gpuBytes += meta.res * meta.res * 4;
+  }
+  console.log(`lightmaps: ${Object.keys(manifest.lightmaps).length}, ${kb(lmBytes)}`);
+  for (const zd of Object.values(manifest.zones)) {
+    const f = path.join(src, zd.probe.file);
+    if (fs.existsSync(f)) fs.copyFileSync(f, path.join(dst, zd.probe.file));
+    else console.warn('missing probe', zd.probe.file);
+  }
+  if (manifest.background) {
+    const out = 'exterior.webp';
+    await sharp(path.join(gsrc, manifest.background.file)).webp({ quality: 82 }).toFile(path.join(dst, out));
+    manifest.background.file = out;
+  }
+  fs.writeFileSync(path.join(dst, 'manifest.json'), JSON.stringify(manifest));
+  console.log(`hotel total GPU texture estimate ~${(gpuBytes / 1048576).toFixed(0)} MB`);
+}
+
+if (all || which.has('hotel')) await optimiseHotel();
+if (which.has('lobby')) await optimiseLobby();
 if (all || which.has('characters')) await optimiseCharacters();

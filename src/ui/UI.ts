@@ -82,6 +82,7 @@ export class UI {
         <p>Your pockets are empty. Items, disguises and tools arrive with the interaction milestone.</p>
         <button class="mbtn" data-a="inv-close"><span>Close</span></button></div></div>
       <div class="toast"></div>
+      <div class="fade"></div>
       <pre class="stats hidden"></pre>
       <div class="rotate-hint"><div class="rot-icon"></div><p>Rotate your phone to landscape</p></div>
       <div class="screen error-screen hidden"><div class="pause-panel"><h2>Something went wrong</h2>
@@ -202,6 +203,14 @@ export class UI {
   setStats(text: string | null): void {
     this.stats.classList.toggle('hidden', text === null);
     if (text !== null) this.stats.textContent = text;
+  }
+
+  /** Full-screen black fade (elevator rides); resolves when the transition has finished. */
+  fade(on: boolean, ms = 350): Promise<void> {
+    const el = this.root.querySelector('.fade') as HTMLDivElement;
+    el.style.transitionDuration = `${ms}ms`;
+    el.classList.toggle('on', on);
+    return new Promise((r) => window.setTimeout(r, ms));
   }
 
   toast(msg: string, ms = 2600): void {

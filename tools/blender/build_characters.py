@@ -39,6 +39,15 @@ CHARACTERS = {
     "receptionist": ("Professions/Business_Female_04", "f"),
     "guest_female_a": ("Professions/Business_Female_02", "f"),
     "guard": ("Professions/Security_Male_01", "m"),
+    # --- Milestone 2: hotel staff and more guests
+    "waiter": ("Professions/Business_Male_06", "m"),
+    "maitre_d": ("Professions/Business_Male_01", "m"),
+    "bartender": ("Professions/Business_Male_07", "m"),
+    "chef": ("Professions/Chef_Female_01", "f"),
+    "guard_female": ("Professions/Security_Female_01", "f"),
+    "housekeeper": ("Adults/Female_Adult_02", "f"),
+    "guest_female_b": ("Professions/Business_Female_03", "f"),
+    "guest_male_b": ("Professions/Business_Male_05", "m"),
 }
 
 AN = RB + "/Assets/Animations/"
@@ -59,6 +68,9 @@ ANIMS = {
         "phone": ST + "m_cell_phone_talk_01.max.fbx",
         "newspaper": ST + "m_newspaper_hand_idle.max.fbx",
         "knock": ST + "m_knock_door.max.fbx",
+        "sit_table": ST + "m_sit_table_idle_neutral_01.max.fbx",
+        "drink": ST + "m_drink_idle.max.fbx",
+        "wait": ST + "m_idle_waiting_01.max.fbx",
     },
     "f": {
         "idle": ST + "f_idle_neutral_01.max.fbx",
@@ -69,6 +81,9 @@ ANIMS = {
         "sit_idle": ST + "f_sit_chair_idle_neutral_01.max.fbx",
         "talk": ST + "f_gestic_talk_neutral_01.max.fbx",
         "documents": ST + "f_documents_idle.max.fbx",
+        "sit_table": ST + "f_sit_table_idle_neutral_01.max.fbx",
+        "drink": ST + "f_drink_idle.max.fbx",
+        "wait": ST + "f_idle_waiting_01.max.fbx",
     },
 }
 
@@ -181,6 +196,11 @@ def import_character(cid):
             # fallback: match suffix
             for k, v in tex.items():
                 if k.split("_", 1)[-1] == part.split("_", 1)[-1]:
+                    t = v
+        if t is None:
+            # e.g. material f110_A_head vs textures f110_head_*: match on the last token
+            for k, v in tex.items():
+                if k.split("_")[-1] == part.split("_")[-1]:
                     t = v
         if t is None:
             print("WARN no textures for", part, list(tex.keys()))

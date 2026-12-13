@@ -4,7 +4,7 @@ import { InputState } from './Input';
 import { isTouchDevice, loadSettings, resolveProfile, saveSettings, type QualityProfile, type Settings } from './Settings';
 import { Renderer } from '../render/Renderer';
 import { PerfMonitor } from '../render/PerfMonitor';
-import { loadLobby, type LoadedLevel } from '../world/Lobby';
+import { Hotel, type NpcSpawn } from '../world/Hotel';
 import { CharacterFactory, CHARACTER_DEFS } from '../characters/CharacterFactory';
 import { Character } from '../characters/Character';
 import { Player } from '../characters/Player';
@@ -18,12 +18,19 @@ interface Actor {
   character: Character;
   id: string;
   blob: THREE.Mesh;
+  /** zone the actor stands in (null for the player: always rendered) */
+  zone: string | null;
 }
+
+/** How close the player must be to a locked door for the "Locked" prompt. */
+const LOCKED_PROMPT_RADIUS = 1.4;
 
 /** Character model forward axis correction (Rocketbox exports face +Z after the Blender rebuild). */
 const MODEL_YAW = 0;
 /** Level manifest yaws are authored with "forward = -Z"; characters face +Z at yaw 0. */
 const MANIFEST_YAW = Math.PI;
+/** Input stand-in while the player is frozen (elevator ride). */
+const NO_INPUT = { move: { x: 0, y: 0 }, run: false } as unknown as InputState;
 
 /**
  * Top-level game object: owns renderer, level, characters, camera, input and UI, and runs the
@@ -38,7 +45,15 @@ export class Game {
   private input: InputState;
   private ui: UI;
   private touch: TouchControls | null = null;
-  private level!: LoadedLevel;
+  private hotel!: Hotel;
+  private factory!: CharacterFactory;
+  private playerZone: string | null = 'lobby';
+  private travelling = false;
+  /** debug still cameras hide the player model */
+  private hidePlayer = false;
+  private prompt: { kind: 'elevator' | 'locked'; label: string } | null = null;
+  private catcher?: THREE.Mesh;
+  private spawned = new Set<string>();
   private cam!: ThirdPersonCamera;
   private player!: Player;
   private actors: Actor[] = [];
@@ -70,6 +85,7 @@ export class Game {
       this.touch.onPause = () => this.setPaused(true);
       this.touch.onInventory = () => this.ui.showInventory(!this.ui.inventoryOpen);
       this.touch.onAction = () => this.ui.toast('No action available yet');
+      this.touch.setInteractVisible(false);
       document.body.classList.add('touch');
     }
     this.ui.onStart = () => this.startPlay();
@@ -82,47 +98,33 @@ export class Game {
   async init(): Promise<void> {
     this.ui.showLoading(true);
     this.assets.onProgress = (l, t, label) => this.ui.setProgress(t > 0 ? l / t : 0, `Loading ${label}…`);
-    const factory = new CharacterFactory(this.assets);
+    const factory = (this.factory = new CharacterFactory(this.assets));
     try {
-      const levelP = loadLobby(this.assets, this.renderer.gl, this.profile);
+      const levelP = Hotel.load(this.assets, this.renderer.gl, this.profile);
       this.assets.label = 'hotel and guests';
       const playerP = factory.create('agent');
-      this.level = await levelP;
+      this.hotel = await levelP;
       const { object, clips } = await playerP;
-      this.scene.add(this.level.root);
-      this.scene.environment = this.level.envMap;
-      const bg = (this.level as LoadedLevel & { background?: THREE.Texture }).background;
+      this.scene.add(this.hotel.root);
+      this.scene.environment = this.hotel.envFor('lobby');
+      const bg = this.hotel.background;
       this.scene.background = bg ?? new THREE.Color(0x1a1612);
       // dusk exterior, kept a little under the bake's world strength so the warm interior leads
-      if (bg) this.scene.backgroundIntensity = (this.level.manifest.background?.intensity ?? 1) * 0.7;
+      if (bg) this.scene.backgroundIntensity = (this.hotel.manifest.background?.intensity ?? 1) * 0.7;
 
-      this.cam = new ThirdPersonCamera(innerWidth / innerHeight, this.level.collision);
+      this.cam = new ThirdPersonCamera(innerWidth / innerHeight, this.hotel.collision);
       const character = new Character(object, clips, MODEL_YAW);
       this.scene.add(character.root);
-      this.player = new Player(character, this.level.collision);
-      this.actors.push({ character, id: 'agent', blob: this.makeBlob(character.root) });
-      const sp = this.level.manifest.spawn;
+      this.player = new Player(character, this.hotel.collision);
+      this.actors.push({ character, id: 'agent', blob: this.makeBlob(character.root), zone: null });
+      const sp = this.hotel.manifest.spawn;
       this.player.teleport(new THREE.Vector3(...sp.position), sp.rotY + MANIFEST_YAW);
       this.cam.yaw = sp.rotY;
       this.cam.snapTo(this.player.position);
 
-      // ambient NPCs (static idle performances; AI arrives in a later milestone)
-      const npcs = await Promise.allSettled(
-        this.level.manifest.npcs
-          .filter((n) => CHARACTER_DEFS[n.model])
-          .map(async (n) => {
-            const { object: o, clips: c } = await factory.create(n.model);
-            const ch = new Character(o, c, MODEL_YAW);
-            ch.root.position.set(...n.position);
-            ch.root.rotation.y = n.rotY + MANIFEST_YAW;
-            ch.play(c.has(n.anim) ? n.anim : 'idle', 0);
-            // desynchronise idles
-            ch.mixer.update(Math.random() * 5);
-            this.scene.add(ch.root);
-            this.actors.push({ character: ch, id: n.id, blob: this.makeBlob(ch.root) });
-          }),
-      );
-      npcs.forEach((r) => r.status === 'rejected' && console.warn('NPC failed to load', r.reason));
+      // ambient NPCs of the zones loaded so far (static idle performances, no AI in this milestone)
+      await Promise.all([...this.hotel.zones.values()].filter((z) => z.loaded).map((z) => this.spawnNpcs(z.id)));
+      this.hotel.elevators.onTravel = (dy, done) => void this.elevatorRide(dy, done);
 
       this.setupLights();
       this.renderer.configure(this.profile, this.scene, this.cam.camera, this.settings.exposure);
@@ -149,6 +151,81 @@ export class Game {
     this.clock.start();
     this.renderer.gl.setAnimationLoop(() => this.frame());
     (window as unknown as { __game: unknown }).__game = this.debugApi();
+    // the rest of the hotel streams in behind play; each zone brings its NPCs and warms its shaders
+    this.hotel.onZoneLoaded = (id) => void this.onZoneStreamed(id);
+    void this.hotel.streamRest();
+  }
+
+  private async onZoneStreamed(id: string): Promise<void> {
+    await this.spawnNpcs(id);
+    const z = this.hotel.zones.get(id);
+    if (!z) return;
+    // compile the zone's programs now (hidden zones are skipped by compile's traversal)
+    const was = z.root.visible;
+    z.root.visible = true;
+    const p = this.renderer.gl.compileAsync(z.root, this.cam.camera, this.scene);
+    z.root.visible = was;
+    await p.catch(() => undefined);
+  }
+
+  private async spawnNpcs(zone: string): Promise<void> {
+    const list = this.hotel.manifest.npcs.filter((n) => n.zone === zone && CHARACTER_DEFS[n.model] && !this.spawned.has(n.id));
+    list.forEach((n) => this.spawned.add(n.id));
+    const res = await Promise.allSettled(list.map((n) => this.spawnNpc(n)));
+    res.forEach((r) => r.status === 'rejected' && console.warn('NPC failed to load', r.reason));
+  }
+
+  private async spawnNpc(n: NpcSpawn): Promise<void> {
+    const { object: o, clips: c } = await this.factory.create(n.model);
+    const ch = new Character(o, c, MODEL_YAW);
+    ch.root.position.set(...n.position);
+    ch.root.rotation.y = n.rotY + MANIFEST_YAW;
+    ch.play(c.has(n.anim) ? n.anim : 'idle', 0);
+    // desynchronise idles
+    ch.mixer.update(Math.random() * 5);
+    this.scene.add(ch.root);
+    this.actors.push({ character: ch, id: n.id, blob: this.makeBlob(ch.root), zone: n.zone });
+  }
+
+  /** Elevator ride: fade out, move the player (and camera) by dy with the car, fade back in. */
+  private async elevatorRide(dy: number, done: () => void): Promise<void> {
+    this.travelling = true;
+    await this.ui.fade(true, 350);
+    const p = this.player.position.clone();
+    p.y += dy;
+    this.player.teleport(p, this.player.yaw);
+    this.cam.snapTo(this.player.position);
+    done();
+    await new Promise((r) => window.setTimeout(r, 450));
+    await this.ui.fade(false, 400);
+    this.travelling = false;
+  }
+
+  /** Elevator call/ride, or a locked door: what E / the interact button would do here. */
+  private updatePrompt(): void {
+    const p = this.player.position;
+    let next: typeof this.prompt = null;
+    if (!this.travelling) {
+      const ep = this.hotel.elevators.prompt(p);
+      if (ep) next = { kind: 'elevator', label: ep.label };
+      else {
+        const d = this.hotel.doors.nearest(p, (dd) => !!dd.def.locked);
+        if (d && Math.hypot(p.x - d.def.center[0], p.z - d.def.center[2]) < LOCKED_PROMPT_RADIUS) {
+          next = { kind: 'locked', label: d.def.label || 'Locked door' };
+        }
+      }
+    }
+    const changed = next?.label !== this.prompt?.label || next?.kind !== this.prompt?.kind;
+    this.prompt = next;
+    if (!changed) return;
+    if (this.touch) this.touch.setInteractVisible(!!next, next ? (next.kind === 'locked' ? 'Locked' : next.label) : 'Interact');
+    else this.ui.setHint(next ? (next.kind === 'locked' ? `${next.label} · locked` : `E · ${next.label}`) : '');
+  }
+
+  private interact(): void {
+    if (!this.prompt || this.travelling) return;
+    if (this.prompt.kind === 'elevator') this.hotel.elevators.interact(this.player.position);
+    else this.ui.toast(`${this.prompt.label} — it's locked.`);
   }
 
   // ------------------------------------------------------------------------------------------
@@ -178,9 +255,10 @@ export class Game {
         m.receiveShadow = true;
         m.renderOrder = 1;
         this.scene.add(m);
+        return m;
       };
-      mk(28, 20, 0, 0, 0);
-      mk(8, 3.5, -10, 4, -8.25);
+      // one catcher that follows the player (covers the shadow frustum)
+      this.catcher = mk(9, 9, 0, 0, 0);
     }
     this.scene.add(key, key.target);
     this.keyLight = key;
@@ -223,7 +301,10 @@ export class Game {
     this.touch?.show(true);
     this.input.enabled = true;
     this.state = 'play';
-    const sp = this.level.manifest.spawn;
+    this.travelling = false;
+    this.hidePlayer = false;
+    void this.ui.fade(false, 1);
+    const sp = this.hotel.manifest.spawn;
     this.player.teleport(new THREE.Vector3(...sp.position), sp.rotY + MANIFEST_YAW);
     this.cam.yaw = sp.rotY;
     this.cam.pitch = 0.12;
@@ -288,15 +369,21 @@ export class Game {
         this.player.toggleCrouch();
         this.touch?.setCrouched(this.player.stance === 'crouch');
       }
-      this.input.consumeInteract();
+      if (this.input.consumeInteract()) this.interact();
       const look = this.input.consumeLook();
-      this.player.update(dt, this.input, this.cam.forward(new THREE.Vector3()));
+      if (this.travelling) {
+        this.input.touchMove = null;
+        this.player.update(dt, NO_INPUT, this.cam.forward(new THREE.Vector3()));
+      } else {
+        this.player.update(dt, this.input, this.cam.forward(new THREE.Vector3()));
+      }
       const crouched = this.player.stance === 'crouch';
       this.cam.setCrouched(crouched);
       this.cam.ceiling = this.ceilingAt(this.player.position);
       this.cam.update(dt, this.player.position, look.x, look.y, crouched);
       this.ui.setStance(crouched ? 'Crouched' : this.player.running && this.player.speed > 2 ? 'Running' : '');
-      this.ui.setLocation(this.player.position.y > 2 ? 'Mezzanine' : 'Grand Lobby', 'Hotel Aurelian');
+      this.ui.setLocation(this.locationLabel(), 'Hotel Aurelian');
+      this.updatePrompt();
     } else if (this.state === 'title') {
       this.titleCamera(dt);
       this.input.consumeLook();
@@ -305,12 +392,32 @@ export class Game {
       this.input.consumeLook();
     }
 
-    if (this.state !== 'pause') {
-      for (const a of this.actors) {
-        a.character.update(dt);
-        const p = a.character.root.position;
-        this.level.sampleLight(p.x, p.y + 1, p.z, this.lightTmp);
-        a.character.setAmbient(this.lightTmp, 1.0);
+    if (this.player) {
+      const p = this.player.position;
+      // world systems keep running while paused so doors do not freeze half-open
+      if (this.state !== 'pause') {
+        this.hotel.doors.update(dt, p);
+        this.hotel.elevators.update(dt, p);
+      }
+      this.playerZone = this.hotel.zoneAt(p, this.playerZone) ?? this.playerZone;
+      const vis = this.hotel.updateVisibility(this.cam.camera, this.state === 'title' ? null : this.playerZone);
+      const envZone = this.hotel.cameraZone ?? this.playerZone;
+      this.scene.environment = this.hotel.envFor(envZone);
+      this.scene.environmentIntensity = this.hotel.gainOf(envZone);
+      if (this.state !== 'pause') {
+        const step = this.profile.farAnimStep;
+        for (const a of this.actors) {
+          const shown = a.zone === null ? !this.hidePlayer : vis.has(a.zone);
+          a.character.root.visible = shown;
+          if (!shown) continue;
+          // distant characters animate at a reduced rate on mobile
+          const far = a.zone !== null && step > 1 && a.character.root.position.distanceToSquared(p) > 144;
+          if (far && (this.frameCount + a.id.length) % step !== 0) continue;
+          a.character.update(far ? dt * step : dt);
+          const cp = a.character.root.position;
+          this.hotel.sampleLight(cp.x, cp.y + 1, cp.z, this.lightTmp);
+          a.character.setAmbient(this.lightTmp, 1.0);
+        }
       }
     }
 
@@ -319,6 +426,7 @@ export class Game {
       const p = this.player.position;
       this.keyLight.position.set(p.x + 1.5, p.y + 9, p.z + 2.5);
       this.keyLight.target.position.copy(p);
+      if (this.catcher) this.catcher.position.set(p.x, p.y + 0.004, p.z);
     }
 
     this.renderer.render(dt);
@@ -330,11 +438,15 @@ export class Game {
     }
   }
 
-  /** Lowest ceiling above the player: under the mezzanine, flat ceiling, or the coffer. */
+  /** Lowest ceiling above the player (manifest regions: mezzanine soffit, coffer, rooms...). */
   private ceilingAt(p: THREE.Vector3): number {
-    if (p.y < 2 && p.x < -5.6 && p.z < -6.2) return 3.35; // mezzanine soffit
-    if (Math.abs(p.x) < 6.3 && Math.abs(p.z) < 3.3) return 7.7; // coffer
-    return 6.95;
+    return this.hotel.ceilingAt(p);
+  }
+
+  private locationLabel(): string {
+    const z = this.playerZone;
+    if (z === 'lobby' && this.player.position.y > 2) return 'Mezzanine';
+    return this.hotel.label(z) || 'Hotel Aurelian';
   }
 
   private titleCamera(dt: number): void {
@@ -417,9 +529,33 @@ export class Game {
       crouch: () => (this.input.crouchToggled = true),
       player: () => ({ ...this.player.position, yaw: this.player.yaw, anim: this.player.character.currentName }),
       stats: () => this.perf.report(this.profile.label),
-      info: () => ({ ...this.level.stats, pixelRatio: this.renderer.pixelRatio, profile: this.profile.id, frames: this.frameCount }),
+      info: () => ({
+        ...this.hotel.stats,
+        pixelRatio: this.renderer.pixelRatio,
+        profile: this.profile.id,
+        frames: this.frameCount,
+        zone: this.playerZone,
+        cameraZone: this.hotel.cameraZone,
+        visible: [...this.hotel.visible],
+        loaded: [...this.hotel.zones.values()].filter((z) => z.loaded).map((z) => z.id),
+        allLoaded: this.hotel.allLoaded,
+        actors: this.actors.length,
+        prompt: this.prompt?.label ?? null,
+        travelling: this.travelling,
+      }),
+      interact: () => (this.input.interactPressed = true),
+      doors: () => [...this.hotel.doors.doors.values()].map((d) => ({ id: d.def.id, t: +d.t.toFixed(2), locked: !!d.def.locked })),
+      elevators: () => this.hotel.elevators.cars.map((c) => ({ id: c.def.id, floor: c.floor, phase: c.phase })),
+      waitLoaded: () =>
+        new Promise<boolean>((res) => {
+          const t0 = performance.now();
+          const tick = () => (this.hotel.allLoaded ? res(true) : performance.now() - t0 > 60000 ? res(false) : setTimeout(tick, 100));
+          tick();
+        }),
       freeCam: (px: number, py: number, pz: number, tx: number, ty: number, tz: number) => {
         this.state = 'pause';
+        this.hidePlayer = true;
+        this.player.character.root.visible = false;
         this.ui.showPause(false);
         this.ui.showHUD(false);
         this.touch?.show(false);

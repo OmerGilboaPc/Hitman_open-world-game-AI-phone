@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "assets:optimize": "node tools/optimize-assets.mjs",
-    "shots": "node tools/screenshot.mjs"
+    "shots": "node tools/screenshot.mjs",
+    "test:hotel": "node tools/hotel-test.mjs"
   },
   "dependencies": {
     "postprocessing": "^6.39.6",

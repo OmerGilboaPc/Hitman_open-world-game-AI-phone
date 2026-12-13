@@ -1,0 +1,167 @@
+## play_lobby
+10 fps  100.0 ms (worst 0)
+draws 227  tris 412k
+tex 483  geo 751  prg 76
+res x1.00  High quality
+
+## play_restaurant_arch
+10 fps  100.0 ms (worst 100)
+draws 152  tris 318k
+tex 483  geo 751  prg 76
+res x1.00  High quality
+
+## play_restaurant_tables
+10 fps  100.0 ms (worst 0)
+draws 320  tris 709k
+tex 483  geo 751  prg 76
+res x1.00  High quality
+
+## play_bar
+10 fps  100.0 ms (worst 0)
+draws 113  tris 202k
+tex 483  geo 753  prg 76
+res x1.00  High quality
+
+## play_kitchen
+10 fps  100.0 ms (worst 100)
+draws 90  tris 128k
+tex 483  geo 753  prg 76
+res x1.00  High quality
+
+## play_staff_corridor
+10 fps  100.0 ms (worst 0)
+draws 157  tris 186k
+tex 483  geo 753  prg 76
+res x1.00  High quality
+
+## play_upper_corridor
+10 fps  100.0 ms (worst 100)
+draws 94  tris 89k
+tex 483  geo 753  prg 76
+res x1.00  High quality
+
+## play_suite
+10 fps  100.0 ms (worst 0)
+draws 69  tris 84k
+tex 483  geo 753  prg 76
+res x1.00  High quality
+
+## still_lobby_entrance
+10 fps  100.0 ms (worst 0)
+draws 176  tris 281k
+tex 483  geo 753  prg 76
+res x1.00  High quality
+
+## still_lobby_mezzanine
+10 fps  100.0 ms (worst 0)
+draws 248  tris 575k
+tex 483  geo 753  prg 76
+res x1.00  High quality
+
+## still_lobby_east
+10 fps  100.0 ms (worst 0)
+draws 238  tris 491k
+tex 483  geo 753  prg 76
+res x1.00  High quality
+
+## still_rest_foyer
+10 fps  100.0 ms (worst 0)
+draws 226  tris 463k
+tex 483  geo 753  prg 76
+res x1.00  High quality
+
+## still_rest_arch
+10 fps  100.0 ms (worst 100)
+draws 141  tris 291k
+tex 483  geo 753  prg 76
+res x1.00  High quality
+
+## still_rest_se
+10 fps  100.0 ms (worst 0)
+draws 294  tris 664k
+tex 483  geo 753  prg 76
+res x1.00  High quality
+
+## still_bar_counter
+10 fps  100.0 ms (worst 0)
+draws 92  tris 156k
+tex 486  geo 759  prg 76
+res x1.00  High quality
+
+## still_bar_lounge
+10 fps  100.0 ms (worst 0)
+draws 117  tris 213k
+tex 486  geo 760  prg 76
+res x1.00  High quality
+
+## still_kit_line
+10 fps  100.0 ms (worst 0)
+draws 83  tris 134k
+tex 486  geo 760  prg 76
+res x1.00  High quality
+
+## still_svc_corridor_w
+10 fps  100.0 ms (worst 0)
+draws 162  tris 214k
+tex 486  geo 760  prg 76
+res x1.00  High quality
+
+## still_svc_office
+10 fps  100.0 ms (worst 0)
+draws 98  tris 134k
+tex 486  geo 760  prg 76
+res x1.00  High quality
+
+## still_svc_security
+10 fps  100.0 ms (worst 0)
+draws 119  tris 156k
+tex 486  geo 760  prg 76
+res x1.00  High quality
+
+## still_svc_stair
+10 fps  100.0 ms (worst 0)
+draws 88  tris 99k
+tex 486  geo 760  prg 76
+res x1.00  High quality
+
+## still_up_corr_w
+10 fps  100.0 ms (worst 0)
+draws 88  tris 73k
+tex 486  geo 760  prg 76
+res x1.00  High quality
+
+## still_up_elevhall
+10 fps  100.0 ms (worst 100)
+draws 66  tris 61k
+tex 486  geo 760  prg 76
+res x1.00  High quality
+
+## still_up_101
+10 fps  100.0 ms (worst 0)
+draws 76  tris 66k
+tex 486  geo 760  prg 76
+res x1.00  High quality
+
+## still_up_102
+10 fps  100.0 ms (worst 0)
+draws 77  tris 58k
+tex 486  geo 760  prg 76
+res x1.00  High quality
+
+## still_up_suite_living
+10 fps  100.0 ms (worst 0)
+draws 69  tris 93k
+tex 486  geo 760  prg 76
+res x1.00  High quality
+
+## still_up_suite_bed
+10 fps  100.0 ms (worst 0)
+draws 66  tris 56k
+tex 486  geo 760  prg 76
+res x1.00  High quality
+
+## still_up_hk
+10 fps  100.0 ms (worst 0)
+draws 70  tris 86k
+tex 486  geo 760  prg 76
+res x1.00  High quality

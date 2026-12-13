@@ -46,6 +46,44 @@ PH_MODELS = {
     "marble_bust_01": "1k",
     "throw_pillows_01": "1k",
     "horse_statue_01": "1k",
+    # --- Milestone 2: restaurant, bar, kitchen, staff areas, guest rooms
+    "dining_chair_02": "1k",
+    "GreenChair_01": "1k",
+    "Chandelier_02": "1k",
+    "wine_bottles_01": "1k",
+    "tea_set_01": "1k",
+    "ornate_mirror_01": "1k",
+    "fancy_picture_frame_02": "1k",
+    "vintage_cabinet_01": "1k",
+    "potted_plant_01": "1k",
+    "bar_chair_round_01": "1k",
+    "sofa_03": "1k",
+    "modern_arm_chair_01": "1k",
+    "CashRegister_01": "1k",
+    "brass_goblets": "1k",
+    "pot_enamel_01": "1k",
+    "brass_pan_01": "1k",
+    "steel_frame_shelves_01": "1k",
+    "steel_frame_shelves_03": "1k",
+    "metal_stool_02": "1k",
+    "plastic_crate_01": "1k",
+    "mounted_fluorescent_lights": "1k",
+    "metal_office_desk": "1k",
+    "desk_lamp_arm_01": "1k",
+    "binder_notebook": "1k",
+    "stationery_supplies": "1k",
+    "wall_clock": "1k",
+    "drawer_cabinet": "1k",
+    "television_02": "1k",
+    "ClassicNightstand_01": "1k",
+    "GothicCommode_01": "1k",
+    "mantel_clock_01": "1k",
+    "side_table_01": "1k",
+    "hanging_picture_frame_03": "1k",
+    "wicker_basket_02": "1k",
+    "multi_cleaner_bottle": "1k",
+    "industrial_storage_cart": "1k",
+    "classic_laptop": "1k",
 }
 # Poly Haven textures: id -> resolution
 PH_TEXTURES = {
@@ -53,10 +91,19 @@ PH_TEXTURES = {
     "white_plaster_02": "1k",
     "poly_wool_herringbone": "1k",
     "velour_velvet": "1k",
+    # --- Milestone 2
+    "herringbone_parquet": "2k",
+    "rough_linen": "1k",
+    "quatrefoil_jacquard_fabric": "1k",
+    "brown_leather": "1k",
+    "rosewood_veneer1": "1k",
+    "terry_cloth": "1k",
 }
 PH_HDRIS = {"neuer_zollhof": "2k"}
 # ambientCG materials (2K JPG)
-ACG = ["Marble014", "Marble006", "Marble021", "Marble016", "Marble020", "Travertine009", "Onyx007", "Metal048A"]
+ACG = ["Marble014", "Marble006", "Marble021", "Marble016", "Marble020", "Travertine009", "Onyx007", "Metal048A",
+       # --- Milestone 2
+       "Carpet008", "Carpet015", "Carpet012", "Tiles110", "Tiles010", "Tiles043", "Metal012"]
 
 
 def get(url, dst):

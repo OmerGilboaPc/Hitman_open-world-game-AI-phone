@@ -22,8 +22,19 @@ or other material from any existing franchise.
 
 **Hotel Aurelian**, est. 1931 — a restored art-deco grand hotel in a modern European city.
 Marble, walnut, brass and backlit onyx in the public areas; utilitarian staff zones behind them.
-The vertical slice is the **Grand Lobby**: reception, two lounges, a mezzanine reached by a
-grand stair, elevator bank, doors to *The Orangery* restaurant and *Bar 31*, and staff doors.
+Milestone 1 built the **Grand Lobby**; Milestone 2 opened it up into a connected hotel:
+
+| Area | What is there | How you get there |
+|---|---|---|
+| **Grand Lobby** | reception, two lounges, grand stair, mezzanine, elevator bank, main entrance | start |
+| **The Orangery** (restaurant) | glazed foyer, double-height dining room under a lantern skylight, black-and-white checker marble, 11 laid tables, wine wall, waiter station, maître d' stand, two chandeliers | glass double doors, lobby east wall |
+| **Bar 31** | walnut and onyx counter with stools, lit back bar, fireplace lounge, sofas and club chairs | double doors, lobby west wall |
+| **Kitchen** | range line under a hood, heated pass, prep and sink counters, dish station, shelving, locked cold room | swing door from the restaurant; staff door from the service corridor |
+| **Staff corridor** | back office, security room (live CCTV monitors), locked store, service stair | *Staff only* door and concealed door behind reception |
+| **First floor** | carpeted guest corridor, elevator hall, rooms 101 (king), 102 (twin), Suite 103 (living room + bedroom), housekeeping, locked rooms 104/105 | grand stair → mezzanine door, service stair, or the three elevators |
+
+The service stair and the elevators link the two floors. Staff-only areas are reachable but are
+not yet guarded by any rules (disguises and permissions arrive with Milestone 4).
 
 ## Player
 
@@ -34,7 +45,9 @@ The Contractor — an anonymous professional in a dark suit. Third-person over-t
 | Walk / run (analogue speed) | Implemented |
 | Crouch, crouch-walk | Implemented |
 | Camera orbit with collision | Implemented |
-| Interact (doors, items, NPCs) | Button exists; no interactables yet (Milestone 5) |
+| Doors | Automatic: swing open away from you as you approach (Milestone 2); some are locked |
+| Elevators | Interact to call a car and to ride between the lobby and the first floor (Milestone 2) |
+| Interact (items, NPCs) | Contextual button/key now drives elevators and locked-door feedback; items in Milestone 5 |
 | Inventory | Panel exists; empty (Milestone 5) |
 | Disguises, blending | Planned (Milestone 4/5) |
 | Takedowns, distractions | Planned (Milestone 5) |
@@ -58,8 +71,11 @@ The Contractor — an anonymous professional in a dark suit. Third-person over-t
 Awareness model (planned): vision cone + distance + light level + stance + disguise
 compatibility, accumulating suspicion with clear UI feedback.
 
-In Milestone 1, NPCs are **static ambient performers** (idle, phone call, talking) — they have no
-AI, perception, or navigation yet.
+In Milestones 1–2, NPCs are **static ambient performers** — they have no AI, perception or
+navigation yet. Milestone 2 cast (26 in total): receptionist, guests, guards and a security
+officer at the CCTV desk, maître d', waiters, seated diners, bartender and bar guests, two chefs,
+housekeepers and an office clerk, using idle, look-around, talk, phone, documents, drink, wait,
+sit and sit-at-table clips. Characters in rooms you cannot see are neither drawn nor animated.
 
 ## Controls
 

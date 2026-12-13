@@ -258,3 +258,9 @@ body.touch .hud-hint { bottom: calc(16px + var(--safe-b)); }
   .pause-panel { padding: 14px 18px; }
 }
 body.touch .stats { right: auto; left: calc(18px + var(--safe-l)); top: calc(56px + var(--safe-t)); }
+
+.fade {
+  position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none !important;
+  transition: opacity 350ms ease; z-index: 40;
+}
+.fade.on { opacity: 1; }
