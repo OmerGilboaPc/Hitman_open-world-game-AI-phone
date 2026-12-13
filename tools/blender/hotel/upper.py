@@ -17,7 +17,7 @@ Reached from the lobby mezzanine (double doors, lobby.py), the service stairwell
 import math
 
 from . import common as C
-from .common import MAT, X, Y, Z, NX, NY, mb, collide, place, top_of, add_light, K, walk_flat, ceiling, npc
+from .common import MAT, X, Y, Z, NX, NY, mb, collide, place, top_of, add_light, K, walk_flat, ceiling, npc, idle, route, rp
 from . import arch as A
 
 F = 4.0
@@ -138,11 +138,13 @@ def room101():
     bed("R101_Bed", x0, 16.55, "+x", 2.1, 1.85)
     nightstand_pair(x0, 16.55, "+x", 1.85)
     com = place("GothicCommode_01", x1 - 0.32, 16.4, F, rot=-90, name="GothicCommode_01")
-    place("television_02", x1 - 0.35, 16.6, top_of(com), rot=-90, solid=False, atlas=None, name="television_02")
+    # a 1930s wireless set (Milestone 2 had an anachronistic television here)
+    place("vintage_radio_transceiver", x1 - 0.33, 16.6, top_of(com), rot=-90, scale=0.72, solid=False, atlas=None,
+          name="vintage_radio_transceiver")
     place("ornate_mirror_01", x1 - 0.01, 16.4, F + 2.05, rot=-90, scale=1.4, solid=False, name="ornate_mirror_01")
     place("ArmChair_01", -10.0, 17.95, F, rot=200, name="ArmChair_01")
     place("side_table_01", -10.85, 18.25, F, name="side_table_01")
-    place("vintage_suitcase", -10.3, 13.2, F, rot=90, scale=0.9, name="vintage_suitcase")
+    place("vintage_suitcase", -10.55, 13.75, F, rot=90, scale=0.9, name="vintage_suitcase")
     place("hanging_picture_frame_03", x0 + 0.01, 16.55, F + 1.95, rot=90, scale=1.6, solid=False,
           name="hanging_picture_frame_03")
     rug = mb("R101_Rug", "rug", "A")
@@ -270,8 +272,10 @@ def corridor():
     # doors
     for rid, zid, label in (("101", "room101", "Room 101"), ("102", "room102", "Room 102"), ("103", "suite", "Suite 103")):
         a, b = DOORS[rid]
+        # guest-room doors swing into the room, hinged on the side that folds them back against a wall
         A.door(f"r{rid}", ["upper", zid], "x", CY1, RY0, a, b, F, 2.2, "upper", swing=1, leaf_mat="walnut",
-               frame_mat="walnut", reveal_mat="walnut", label=label, threshold="white", auto=True)
+               frame_mat="walnut", reveal_mat="walnut", label=label, threshold="white", auto=True,
+               hinge_end="a1" if rid == "101" else "a0")
     for rid in ("104", "105"):
         a, b = DOORS[rid]
         A.door(f"r{rid}", ["upper", "upper"], "x", CY1, RY0, a, b, F, 2.2, "upper", swing=1, leaf_mat="walnut",
@@ -307,6 +311,9 @@ def corridor():
     for x in [-12.4 + i * 3.2 for i in range(11)]:
         if x < CX1 - 0.5:
             A.downlight(x, (CY0 + CY1) / 2, F + FH, 55, WARM)
+    # phase 3: brass and opal-glass sconces between the guest-room doors (warm pools on the walnut)
+    for x in (-12.0, -4.5, 2.2, 7.4, 13.8):
+        A.sconce("x", CY1, -1, x, F + 1.9, 18, K(2700))
     for y in (-5.0, -1.5, 2.0, 5.5, 8.6):
         A.downlight((LX0 + LX1) / 2 + 0.3, y, F + FH, 55, WARM)
     for x in (-12.0, -8.0, -3.2, 0.8, 7.0, 13.6, 18.0):
@@ -314,7 +321,19 @@ def corridor():
     for y in (-3.25, 0.25):
         A.sconce("y", LX0, 1, y, F + 1.75, 30, WARM)
     npc("guest_elev1", "guest_male_b", "phone", 18.6, 4.5, F, 160)
-    npc("guest_corr1", "guest_female_a", "idle_b", -2.6, 11.5, F, 70)
+    npc("guest_corr1", "guest_female_a", "idle_b", -3.3, 11.75, F, 70,
+        behavior=idle(["idle_b", "idle_look", "phone"], hold=(6, 12)))
+    # housekeeping makes the rounds, knocking at the guest-room doors
+    npc("housekeeper_corr", "housekeeper", "walk", 11.5, 11.62, F, 0,
+        behavior=route([rp(11.5, 11.62, F, wait=(5, 9), anims=["wait", "idle"], face=0),
+                        rp(5.4, 11.62, F, wait=(4, 7), anims=["knock", "wait"], face=0),
+                        rp(-1.1, 11.62, F, wait=(4, 7), anims=["knock", "wait", "idle_b"], face=0)], walk="walk_slow"))
+    # a guest heading from the elevators to Room 102 and back
+    npc("guest_walk_up", "guest_male_c", "walk", 17.8, -2.5, F, 0,
+        behavior=route([rp(17.8, -2.5, F, wait=(6, 12), anims=["idle_look", "phone"], face=90),
+                        rp(17.6, 11.15, F),
+                        rp(-7.9, 11.15, F, wait=(4, 8), anims=["wait", "idle_look"], face=0),
+                        rp(17.6, 11.15, F)], start=1))
 
 
 def build():

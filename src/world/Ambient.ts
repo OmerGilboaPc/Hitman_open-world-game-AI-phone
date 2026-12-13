@@ -81,8 +81,11 @@ export class AmbientNpc {
   readonly position = new THREE.Vector3();
   yaw = 0;
   zone: string | null;
-  /** Walking (or waiting at a door on its way): opens doors, solid while moving. */
+  /** Walking (or waiting at a door on its way): solid while moving. */
   walking = false;
+  /** The door this NPC is on its way through (it opens that door only, so people walking past
+   * a doorway do not set it swinging). */
+  doorTarget: string | null = null;
   readonly disc: Disc;
   private state: 'hold' | 'walk' | 'door' = 'hold';
   private holdT = 0;
@@ -136,12 +139,14 @@ export class AmbientNpc {
     out.y = this.position.y;
     out.z = this.position.z;
     out.r = NPC_RADIUS;
+    out.only = this.doorTarget ?? '-'; // '-': opens no door
     return out;
   }
 
   private beginHold(pt: RoutePoint, initial = false): void {
     this.state = 'hold';
     this.walking = false;
+    this.doorTarget = null;
     this.holdT = range(pt.wait ?? [2, 5]) * (initial ? rnd() : 1);
     const set = (pt.anims ?? ['idle']).filter((a) => this.character.has(a));
     this.anims = set.length ? set : ['idle'];
@@ -177,6 +182,7 @@ export class AmbientNpc {
         if (b.loop === false && this.idx === pts.length - 1) return;
         this.state = pt.door ? 'door' : 'walk';
         this.walking = true;
+        this.doorTarget = pt.door ?? null;
         this.idx = (this.idx + 1) % pts.length;
         if (this.state === 'walk') this.character.play(this.walkClip, 0.35, 1, false, rnd());
       }

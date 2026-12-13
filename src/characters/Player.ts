@@ -70,6 +70,9 @@ export class Player {
 
   teleport(p: THREE.Vector3, yaw: number): void {
     this.position.copy(p);
+    // land on the walkable surface at the destination (a point on a stair is above the given floor)
+    const g = this.collision.groundHeight(p.x, p.z, p.y, 1.2);
+    if (g !== null) this.position.y = g;
     this.yaw = yaw;
     this.velY = 0;
     this.vel.set(0, 0, 0);

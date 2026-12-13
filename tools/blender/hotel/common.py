@@ -820,7 +820,22 @@ DECIMATE = {"potted_plant_02": 0.13, "brass_vase_01": 0.2, "horse_statue_01": 0.
             "drawer_cabinet": 0.2, "television_02": 0.25, "GothicCommode_01": 0.6, "mantel_clock_01": 0.2,
             "side_table_01": 0.8, "hanging_picture_frame_03": 0.15, "wicker_basket_02": 0.2,
             "multi_cleaner_bottle": 0.4, "industrial_storage_cart": 0.3, "classic_laptop": 0.3,
-            "potted_plant_04": 0.3}
+            "potted_plant_04": 0.3,
+            # Phase 3 set dressing (small objects seen up close only: aggressive)
+            "book_encyclopedia_set_01": 0.06, "wooden_candlestick": 0.02, "ceramic_vase_02": 0.25,
+            "ceramic_vase_03": 0.25, "ceramic_vase_04": 0.25, "brass_vase_02": 0.3, "chess_set": 0.06,
+            "vintage_oil_lamp": 0.3, "magnifying_glass_01": 0.2, "alarm_clock_01": 0.2, "jug_01": 0.3,
+            "metal_jug": 0.3, "wooden_bowl_01": 0.12, "wooden_bowl_02": 0.3, "croissant": 0.5, "carrot_cake": 0.12,
+            "strawberry_chocolate_cake": 0.08, "food_apple_01": 0.15, "food_pears_asian_01": 0.1,
+            "food_pomegranate_01": 0.15, "lemon": 0.25, "food_lime_01": 0.15, "brass_pot_01": 0.4,
+            "ceramic_pot": 0.4, "wooden_cutting_board": 0.3, "wooden_spoon": 0.15, "yellow_onion": 0.2,
+            "sweet_potato": 0.4, "wooden_crate_01": 0.4, "cardboard_box_01": 0.08, "CheeseBox_01": 1.0,
+            "round_spectacles": 0.12, "vintage_pocket_watch": 0.08, "wicker_basket_01": 0.08, "cigarette_case": 0.06,
+            "vintage_lighter": 0.3, "wooden_broom": 0.1, "dustpan": 0.3, "wooden_bucket_01": 0.3,
+            "bleach_bottle": 0.3, "trashbag": 0.3, "vintage_telephone_wall_clock": 0.12,
+            "vintage_radio_transceiver": 0.07, "vintage_stapler": 0.25, "clipboard": 0.2,
+            "carved_wooden_elephant": 0.5, "standing_picture_frame_01": 0.6, "standing_picture_frame_02": 0.4,
+            "brass_vase_03": 0.5}
 
 
 def load_model(mid, decimate=None):
@@ -958,9 +973,45 @@ def portal(a, b, mn, mx, door=None):
                     "min": [min(gmn[i], gmx[i]) for i in range(3)], "max": [max(gmn[i], gmx[i]) for i in range(3)]})
 
 
-def npc(nid, model, anim, x, y, z, yaw_deg, zone_id=None):
+def npc(nid, model, anim, x, y, z, yaw_deg, zone_id=None, behavior=None):
     """yaw_deg: facing direction, Blender degrees counter-clockwise from +Y (0 = facing north / +Y,
     90 = facing west / -X, 180 = facing the street / -Y, -90 = facing east / +X). Matches the
-    Milestone 1 manifest convention (rotY)."""
-    NPCS.append({"id": nid, "model": model, "anim": anim, "position": g((x, y, z)),
-                 "rotY": math.radians(yaw_deg), "zone": zone_id or ZONE})
+    Milestone 1 manifest convention (rotY).
+    behavior: None (idle variations of `anim`), idle(...) or route(...)."""
+    e = {"id": nid, "model": model, "anim": anim, "position": g((x, y, z)),
+         "rotY": math.radians(yaw_deg), "zone": zone_id or ZONE}
+    if behavior is not None:
+        e["behavior"] = behavior
+    NPCS.append(e)
+
+
+def idle(anims=None, hold=None):
+    """Ambient idle behaviour: cycle performances (anims) with hold times in the range `hold` (s)."""
+    b = {"type": "idle"}
+    if anims:
+        b["anims"] = list(anims)
+    if hold:
+        b["hold"] = list(hold)
+    return b
+
+
+def rp(x, y, z=0.0, wait=None, anims=None, face=None, door=None):
+    """A route point (Blender coords). wait: (min, max) s; face: yaw in degrees (npc() convention);
+    door: id of a door between this point and the next one."""
+    p = {"p": g((x, y, z))}
+    if wait:
+        p["wait"] = list(wait)
+    if anims:
+        p["anims"] = list(anims)
+    if face is not None:
+        p["face"] = round(math.radians(face), 4)
+    if door:
+        p["door"] = door
+    return p
+
+
+def route(points, walk="walk", speed=None, loop=True, start=0):
+    b = {"type": "route", "points": points, "walk": walk, "loop": loop, "start": start}
+    if speed:
+        b["speed"] = speed
+    return b

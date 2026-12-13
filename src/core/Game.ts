@@ -501,8 +501,10 @@ export class Game {
     me.y = p.y;
     me.z = p.z;
     me.r = 0.3;
+    me.only = null;
     list.push(me);
     let k = 1;
+    // NPCs on their way through a door open it; everyone walking is kept out of a closing leaf
     for (const n of this.npcs) if (n.walking) list.push(n.opener(take(k++)));
     return list;
   }

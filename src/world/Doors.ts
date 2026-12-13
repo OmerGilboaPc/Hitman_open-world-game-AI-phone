@@ -79,6 +79,8 @@ export interface Opener {
   y: number;
   z: number;
   r: number;
+  /** if set, this person only opens that door (NPCs on a route through it) */
+  only?: string | null;
 }
 
 export type DoorEvent = 'open' | 'close' | 'latch';
@@ -287,6 +289,7 @@ export class DoorSystem {
         let near: Opener | null = null;
         let nearD = Infinity;
         for (const o of list) {
+          if (o.only && o.only !== def.id) continue;
           if (Math.abs(o.y - c[1]) > 1.6) continue;
           const dist = Math.hypot(o.x - c[0], o.z - c[2]);
           // people on the side the door swings toward are met a little earlier, so the leaf is

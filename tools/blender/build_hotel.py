@@ -73,6 +73,9 @@ for name in MODULES:
 for name, m in mods.items():
     C.log(f"building zone module: {name}")
     m.build()
+from hotel import dressing  # noqa: E402
+C.log("set dressing")
+dressing.build()
 
 C.log("building meshes")
 for key, b in C.BUILDERS.items():
@@ -582,6 +585,52 @@ def door_thresholds(doors, colliders):
                     "max": [b["max"][0] + 0.05, b["max"][2] + 0.05], "h": y})
     return out
 
+
+def door_sweep_report(doors, colliders):
+    """Check every hinged leaf's swing (0 -> open, both ways for double-acting doors) against the
+    solid and furniture colliders, so no door opens through a wall, a jamb or a piece of furniture."""
+    issues = []
+    for d in doors:
+        if d.get("kind") != "swing" or d.get("locked"):
+            continue
+        own = d["collider"]
+        signs = (1, -1) if d.get("swing", "double") == "double" else (1,)
+        for li, l in enumerate(d["leaves"]):
+            if "dir" not in l:
+                issues.append(f"{d['id']}: leaf {li} has no hinge metadata")
+                continue
+            hx, hy, hz = l["hinge"]
+            dx, dz = l["dir"]
+            w, t = l["width"], l["thick"]
+            y0, y1 = hy + 0.15, hy + l["height"] - 0.1
+            for sg in signs:
+                for k in range(1, 19):
+                    ang = l["open"] * sg * k / 18
+                    c, s_ = math.cos(ang), math.sin(ang)
+                    tx, tz = dx * c + dz * s_, -dx * s_ + dz * c
+                    for j in range(1, 20):
+                        u = 0.04 + (w - 0.08) * j / 20
+                        px, pz = hx + tx * u, hz + tz * u
+                        for ci, b in enumerate(colliders):
+                            if ci == own or b["kind"] not in ("solid", "prop"):
+                                continue
+                            if b["max"][1] < y0 or b["min"][1] > y1:
+                                continue
+                            if b["min"][0] < px < b["max"][0] and b["min"][2] < pz < b["max"][2]:
+                                issues.append(f"{d['id']}: leaf {li} hits collider {ci} ({b['kind']}) at "
+                                              f"{math.degrees(ang):.0f} deg, ({px:.2f}, {pz:.2f})")
+                                break
+                        else:
+                            continue
+                        break
+                    else:
+                        continue
+                    break
+    return issues
+
+
+for msg in door_sweep_report(C.DOORS, C.COLLIDERS):
+    print("DOOR SWEEP WARNING:", msg)
 
 manifest = {
     "version": 2,
