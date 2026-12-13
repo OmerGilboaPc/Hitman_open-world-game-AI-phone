@@ -31,14 +31,22 @@ render/PerfMonitor.ts    FPS/frame time stats, adaptive resolution
 world/Hotel.ts           level loader (M2): manifest, zone streaming, per-zone lightmaps/probes,
                          materials, door-leaf re-parenting, portal culling, light grid
 world/Zones.ts           pure logic: zone lookup, portal BFS visibility, ceiling regions
-world/Doors.ts           door states (auto swing / slide / locked), collider switching
+world/Doors.ts           door states (auto swing / slide / locked), collider switching; hinged
+                         leaves are collision slabs while open, stop against people, never
+                         close on someone in the doorway; single / double-acting swing
+world/Ambient.ts         Phase 3 ambient NPC behaviours (idle sets, routes with door use)
 world/Elevators.ts       call / ride state machine; Game supplies the fade + teleport
 world/Collision.ts       AABB push-out, walkable flats/ramps, ray casts, spatial grid,
-                         per-box enable flags (door colliders)
+                         per-box enable flags (door colliders), slabs (moving door leaves),
+                         discs (NPC bodies), furniture tops and overhead boxes (jumping)
+audio/AudioSystem.ts     Phase 3 Web Audio: synthesised ambience beds per area, positional
+                         one-shots, footsteps per floor, doors, lift bell
 characters/CharacterFactory.ts  model + shared animation library loading, cloning
-characters/Character.ts  AnimationMixer wrapper, cross-fades, additive crouch-walk, clip speeds
-characters/Player.ts     movement, collision, ground following, animation selection/sync
-camera/ThirdPersonCamera.ts  orbit, spring follow, shoulder offset, collision, ceilings
+characters/Character.ts  AnimationMixer wrapper, cross-fades, one-shots, clip speeds, fade-out
+characters/ProceduralClips.ts  derived clips: crouch enter/exit, ground-locked crouch-walk, jump
+characters/Player.ts     movement, jump/air physics, collision, ground following, animation
+camera/ThirdPersonCamera.ts  orbit, spring follow, collision-cast shoulder offset, ray-bundle
+                         boom collision (walls, door leaves), ceilings
 ui/TouchControls.ts      floating joystick, look zone, buttons (pointer events, multitouch)
 ui/UI.ts, ui/style.css   loading/title/pause/settings/HUD/inventory/rotate hint
 ```
@@ -131,19 +139,83 @@ Animations come from shared male/female libraries: each clip is **retargeted in 
 the character skeleton by world-space rotation constraints and baked (the library's FBX rest pose
 differs from the character bind pose, so raw curves cannot be reused). At runtime, scale and
 non-root translation tracks are stripped and clips are shared between all characters of a gender.
+The pelvis (`Bip01 Pelvis`) translation track is **kept**: it carries the height of crouching
+and sitting poses. (Until Phase 3 the optimiser's name test missed it — glTF node names keep the
+space — and every crouch and sit pose floated at standing hip height.)
 
 - Locomotion playback rate is scaled by *measured* clip speed (foot stance velocity is sampled
   at load) against actual ground speed, so feet do not slide.
-- Crouch-walk is synthesised: walk leg rotations applied as an additive layer (relative to the
-  idle pose) on top of `crouch_idle`, because the library has no crouch locomotion clip.
+- Derived clips (`ProceduralClips.ts`, built once per library at load): the library has no
+  crouch locomotion or jump, so
+  - `crouch_walk` = a half-crouch pose (72 % of the way from idle to `crouch_idle` on legs and
+    pelvis) plus the slow walk's leg motion as a delta, then *ground-locked* frame by frame (the
+    pelvis is lowered or raised so the lower sole touches the floor);
+  - `crouch_enter` / `crouch_exit` = the transition windows trimmed out of the mocap clips;
+  - `jump_takeoff`, `jump_air`, `jump_air_run`, `jump_fall`, `jump_land`, `jump_land_run` =
+    short pose clips blended from the crouch and idle poses with a lifted, tucked air pose.
+  `tests/animation.test.ts` loads the shipped libraries and checks sole heights for these.
+
+## Jumping
+
+Gravity 20 m/s², takeoff speed 4.3 m/s (apex ≈ 0.46 m), a 70 ms crouch before leaving the floor
+when standing (none when running), air control 2.2 m/s², landing recovery 0.18 s. One jump per
+contact with the ground (no double jump). In the air the player keeps colliding with walls; the
+head stops against ceilings (zone ceiling regions) and the underside of overhead boxes; landing
+snaps to the walkable floor, or to the top of a low piece of furniture (`kind: prop` boxes),
+and walking off a furniture top falls. Jumping while crouched stands up first (if there is
+headroom).
+
+## Doors (Phase 3)
+
+The level build puts each hinged leaf's node origin **on its hinge line, on the leaf's
+swing-side face, at the jamb**, 15 mm inside the wall face. Rotating it 90° toward that side
+lays the leaf against the jamb without its thickness ever cutting into the frame. The manifest
+gives each leaf `hinge`, `open` (signed angle), `dir` (closed direction), `width`, `thick` and
+`height`, and each door `swing: "single" | "double"`. Single doors only open toward their
+authored side (guest rooms inward, bar and restaurant doors into those rooms, staff doors into
+the corridor); the kitchen's café doors are double-acting (pivot on the leaf centre line, set
+into the opening by half a leaf thickness) and open away from whoever pushes. Timing: 0.85 s to
+open, 1.15 s to close (eased), 0.8 s before closing. While a leaf is off its frame it is a
+collision slab: it stops against a person instead of passing through them, the player cannot
+walk through it, and the camera treats it as a wall. The build prints a warning, and
+`tests/level.test.ts` fails, if any leaf's sweep crosses a wall or a furniture collider.
+
+## Ambient NPCs (Phase 3)
+
+`Ambient.ts` drives each NPC from a behaviour authored in the level build (`npc(..., behavior=
+idle(...) | route(...))`, see GAME_DESIGN.md). Walkers turn smoothly, play the walk clip at a
+rate matched to their speed, follow the floor height, register a collision disc (solid for the
+player), open only the door they are walking through and wait for it, and pause if the player is
+in their path. NPCs in zones the camera cannot see tick at 4 Hz and are neither skinned nor drawn.
+`tests/level.test.ts` checks every route against walls, furniture, the walkable floor and
+standing NPCs.
+
+## Audio (Phase 3)
+
+No recordings are downloaded: at the play gesture (`unlock()`) the system synthesises its
+sounds into AudioBuffers — effects first (~tens of ms), then one ambience bed per task (current
+area first) so the main thread never stalls for long. Beds (room tone; distant conversation
+made from formant-filtered voices with a room response; a kitchen fan) loop with layers of
+different lengths and cross-fade by zone. One-shots (cutlery, glasses, pans, doors, the lift
+bell) go through equal-power panners at their world position; footsteps follow the floor under
+the player. The master level fades to silence while the game is paused. Cost per frame: a listener update
+and an occasional buffer source.
 
 ## Collision & movement
 
 The Blender build exports axis-aligned boxes (walls, columns, desk, furniture, stair mass) and
 walkable surfaces (flat floors at given heights, the stair as a linear ramp). The player is a
-vertical cylinder pushed out of boxes (with a step-height allowance) and snapped to the highest
-reachable walkable surface. The camera ray-casts against architecture (not small props) and
-pulls in fast / eases out slowly; it also respects the local ceiling height.
+vertical cylinder pushed out of boxes (with a step-height allowance), door-leaf slabs and NPC
+discs, and snapped to the highest reachable walkable surface.
+
+The camera ray-casts against architecture and door leaves (not small props) and pulls in fast /
+eases out slowly; it also respects the local ceiling height. Phase 3 fixed "walking blind" in
+narrow doorways: the over-the-shoulder offset (0.42 m to the right) used to be applied to the ray
+origin, which put the origin inside the door jamb, so the boom collapsed to its minimum and the
+camera sat in the wall or the head. Now the shoulder offset itself is collision-cast from the
+body centre (it shrinks in a doorway), the boom is a bundle of five rays (radius 0.16 m) so it
+cannot slip through a gap, and when the camera must come within 1 m of the character the
+character fades out instead of filling the screen.
 
 ## Asset pipeline
 
@@ -164,6 +236,9 @@ tools/optimize-assets.mjs      hotel: shared content-hashed WebP textures in tex
 tools/screenshot.mjs           headless Chromium test drive (desktop + emulated iPhone)
 tools/hotel-test.mjs           M2 navigation test: zones/NPCs load, every door both ways, locked
                                doors, service stair, elevator ride, per-view stats + screenshots
+tools/phase3-test.mjs          Phase 3: jump, crouch grounding (4 views), door swing direction
+                               and blocking, camera through narrow doorways, NPC movement, audio
+tools/blender/hotel/dressing.py  Phase 3 set dressing (stands props on furniture by ray cast)
 ```
 
 Download size: see PROJECT_STATE.md (numbers are measured on each build). Runtime texture

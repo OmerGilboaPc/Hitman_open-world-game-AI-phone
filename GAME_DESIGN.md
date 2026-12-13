@@ -43,9 +43,10 @@ The Contractor — an anonymous professional in a dark suit. Third-person over-t
 | Verb | Milestone 1 status |
 |---|---|
 | Walk / run (analogue speed) | Implemented |
-| Crouch, crouch-walk | Implemented |
+| Crouch, crouch-walk | Implemented (Phase 3: grounded poses, enter/exit transitions, no standing up under low ceilings) |
+| Jump | Phase 3: a short, grounded hop (~0.45 m) over low obstacles and onto low furniture; no double jump; from a crouch the first press stands you up |
 | Camera orbit with collision | Implemented |
-| Doors | Automatic: swing open away from you as you approach (Milestone 2); some are locked |
+| Doors | Automatic. Phase 3: hinged doors open one way, the way a real door would (guest rooms into the room, the bar's doors into the bar...), kitchen doors swing both ways; a leaf stops against whoever stands in its way and never closes on someone in the doorway; some are locked |
 | Elevators | Interact to call a car and to ride between the lobby and the first floor (Milestone 2) |
 | Interact (items, NPCs) | Contextual button/key now drives elevators and locked-door feedback; items in Milestone 5 |
 | Inventory | Panel exists; empty (Milestone 5) |
@@ -71,20 +72,43 @@ The Contractor — an anonymous professional in a dark suit. Third-person over-t
 Awareness model (planned): vision cone + distance + light level + stance + disguise
 compatibility, accumulating suspicion with clear UI feedback.
 
-In Milestones 1–2, NPCs are **static ambient performers** — they have no AI, perception or
-navigation yet. Milestone 2 cast (26 in total): receptionist, guests, guards and a security
-officer at the CCTV desk, maître d', waiters, seated diners, bartender and bar guests, two chefs,
-housekeepers and an office clerk, using idle, look-around, talk, phone, documents, drink, wait,
-sit and sit-at-table clips. Characters in rooms you cannot see are neither drawn nor animated.
+NPCs still have **no AI, perception or navigation** (Milestone 3+). Since Phase 3 they have
+lightweight **ambient behaviours** authored per person in the level build:
+
+- *idle*: a set of performances for that person (a receptionist alternates between paperwork and
+  looking up, a guard looks around, diners talk and look about), switched at varied intervals
+  so neighbours never loop in sync;
+- *route*: walk a loop of points with a pause, a facing and performances at each (the floor
+  waiter goes to the kitchen pass through the kitchen door, then to the centre tables and the
+  window tables; the porter goes between the luggage, the entrance and the lifts; a guard
+  patrols the lobby and another the staff corridor; housekeeping knocks on guest-room doors; a
+  guest walks from the lifts to Room 102 and back). Walkers open the doors on their way, wait
+  for them, pause if the player is in their path, and are solid.
+
+Phase 3 cast (48): reception desk (receptionist, duty manager, two guests at the counter),
+lobby (porter, guard at the lifts, patrolling security officer, a conversation in the lounge,
+a guest in an armchair, a guest on the phone by the window), *The Orangery* (maître d', a station
+waiter, a floor waiter and a second waiter on rounds, ten seated diners), *Bar 31* (bartender
+working the counter, a bar waiter, two guests at the counter, a conversation, a seated pair over
+a game of chess), kitchen (three chefs at the line, prep and cold store, a waiter at the pass),
+staff wing (corridor patrol, housekeeper, office clerk, a security officer at the monitors and
+another on duty in the security room), first floor (housekeeping rounds, a guest in the corridor, a guest by the
+lifts, a guest walking to their room, a housekeeper in the linen room). Characters in rooms you
+cannot see are neither drawn nor animated, and tick their behaviour at 4 Hz.
 
 ## Controls
 
 **Touch (landscape):** left-thumb dynamic joystick (double-tap to lock run), right-thumb drag to
-look, buttons for Run, Crouch, Interact (contextual), Action, Items, Pause.
+look, buttons for Run, Crouch, Jump (right thumb, directly above Run so the thumb rolls from one
+to the other; Action moved to the outer arc to make room), Interact (contextual), Action, Items, Pause. Moving and looking at the same time
+work while any button is held.
 **Desktop:** WASD/arrows, mouse look (pointer lock), Shift run (Caps Lock toggles), C crouch,
-E interact, Esc pause.
+Space jump, E interact, Esc pause.
 
-## Tone & audio direction (planned)
+## Tone & audio direction
 
-Restrained, cinematic, adult. Ambient lobby soundscape (murmur, footsteps on marble, distant
-piano), original music only. No gore focus.
+Restrained, cinematic, adult. No gore focus. Since Phase 3 the hotel has a quiet, synthesised
+soundscape (no recordings are downloaded): room tone everywhere, distant conversation in the
+lobby, restaurant and bar, an extractor fan in the kitchen, occasional cutlery, glasses and pans
+placed in the room, footsteps per floor (marble, carpet, wood, tile), door latches and swings,
+the lift bell. Music (original only) is still planned.

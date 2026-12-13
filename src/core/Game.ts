@@ -449,6 +449,8 @@ export class Game {
             const rp = a.character.root.position;
             if (cp0.y > rp.y - 0.1 && cp0.y < rp.y + 1.9) shown = false;
           }
+          // the far end of a long view (lobby -> restaurant) is not worth the skinning cost
+          if (shown && a.npc && a.character.root.position.distanceToSquared(p) > this.profile.npcDrawDistance ** 2) shown = false;
           a.character.root.visible = shown;
           if (!shown) continue;
           // distant characters animate at a reduced rate on mobile
@@ -622,6 +624,16 @@ export class Game {
       air: () => ({ air: this.player.air, y: this.player.position.y, stance: this.player.stance }),
       npcs: () => this.npcs.map((n) => ({ id: n.id, x: +n.position.x.toFixed(2), z: +n.position.z.toFixed(2), zone: n.zone, walking: n.walking, anim: n.character.currentName })),
       audio: () => this.audio.debug(),
+      /** World height of the player's soles (feet and toe bones) vs the ground they stand on. */
+      feet: () => {
+        const v = new THREE.Vector3();
+        const ys: number[] = [];
+        this.player.character.root.updateMatrixWorld(true);
+        this.player.character.root.traverse((o) => {
+          if ((o as THREE.Bone).isBone && /(Foot|Toe0)$/.test(o.name)) ys.push(o.getWorldPosition(v).y);
+        });
+        return { min: Math.min(...ys), ground: this.player.position.y, anim: this.player.character.currentName };
+      },
       player: () => ({ ...this.player.position, yaw: this.player.yaw, anim: this.player.character.currentName }),
       stats: () => this.perf.report(this.profile.label),
       info: () => ({
@@ -644,7 +656,7 @@ export class Game {
       waitLoaded: () =>
         new Promise<boolean>((res) => {
           const t0 = performance.now();
-          const tick = () => (this.hotel.allLoaded ? res(true) : performance.now() - t0 > 60000 ? res(false) : setTimeout(tick, 100));
+          const tick = () => (this.hotel.allLoaded ? res(true) : performance.now() - t0 > 180000 ? res(false) : setTimeout(tick, 100));
           tick();
         }),
       freeCam: (px: number, py: number, pz: number, tx: number, ty: number, tz: number) => {

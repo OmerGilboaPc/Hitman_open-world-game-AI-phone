@@ -24,6 +24,8 @@ export interface QualityProfile {
   maxTextureSize: number;
   /** Ambient NPC animation update rate divisor at distance. */
   farAnimStep: number;
+  /** NPCs farther than this from the player are not drawn or animated (m). */
+  npcDrawDistance: number;
 }
 
 export const PROFILES: Record<Exclude<QualityId, 'auto'>, QualityProfile> = {
@@ -41,6 +43,7 @@ export const PROFILES: Record<Exclude<QualityId, 'auto'>, QualityProfile> = {
     anisotropy: 8,
     maxTextureSize: 2048,
     farAnimStep: 1,
+    npcDrawDistance: 60,
   },
   mobile: {
     id: 'mobile',
@@ -56,6 +59,7 @@ export const PROFILES: Record<Exclude<QualityId, 'auto'>, QualityProfile> = {
     anisotropy: 4,
     maxTextureSize: 1024,
     farAnimStep: 2,
+    npcDrawDistance: 30,
   },
 };
 
