@@ -149,8 +149,10 @@ normal/ARM maps at 256², small table-top items at 256², each texture shared be
 
 ## Deployment
 
-GitHub Pages via `.github/workflows/deploy.yml` (on push to `main`). This milestone is on the
-feature branch only. **It has not been merged into `main`.**
+GitHub Pages via `.github/workflows/deploy.yml` (on push to `main`). Milestone 2 was merged into
+`main` (PR #2) and deployed on 2026-12-13: https://omergilboapc.github.io/Hitman_open-world-game-AI-phone/
+A smoke test against the live site passed (all 11 zones stream in, 26/26 NPCs, Mobile profile loads,
+touch zones unobstructed).
 
 ## Environment notes for future sessions
 
