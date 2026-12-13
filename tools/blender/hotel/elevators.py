@@ -111,6 +111,12 @@ def build():
             ceiling(SX0, SX1, y - HW, y + HW, z, z + CH)
             collide((SX0 - 0.1, y - HW - 0.15, z), (SX1 + 0.1, y - HW, z + 3.2))
             collide((SX0 - 0.1, y + HW, z), (SX1 + 0.1, y + HW + 0.15, z + 3.2))
+        # shaft walls behind the car's unused opening at each floor (never seen except from inside)
+        sh = mb("Shaft_Walls", "grate", None)
+        sh.quad((SX1 + 0.12, 0, 0), NY, Z, -(y + HW), -(y - HW), FLOORS[0] - 0.05, FLOORS[0] + CH + 0.1)
+        sh.quad((SX0 - 0.02, 0, 0), Y, Z, y - HW, y + HW, FLOORS[1] - 0.05, FLOORS[1] + CH + 0.1)
+        collide((SX1 + 0.12, y - HW, FLOORS[0]), (SX1 + 0.3, y + HW, FLOORS[0] + 3.0))
+        collide((SX0 - 0.2, y - HW, FLOORS[1]), (SX0 - 0.02, y + HW, FLOORS[1] + 3.0))
         hall_doors(i, y)
         C.ELEVATORS.append({
             "id": f"elev{i}", "car": b.name,

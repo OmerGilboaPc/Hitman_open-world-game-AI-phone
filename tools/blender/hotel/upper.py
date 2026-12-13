@@ -192,7 +192,7 @@ def suite():
     place("tea_set_01", -2.0, 16.4, top_of(ct), scale=0.7, solid=False, atlas=None, name="tea_set_01")
     place("ArmChair_01", -0.75, 15.6, F, rot=-90 - 25, name="ArmChair_01")
     place("ArmChair_01", -0.75, 17.2, F, rot=-90 + 25, name="ArmChair_01")
-    place("vintage_cabinet_01", -2.0, RY0 + 0.42, F, rot=180, scale=0.9, name="vintage_cabinet_01")
+    place("vintage_cabinet_01", -2.75, RY0 + 0.42, F, rot=180, scale=0.9, name="vintage_cabinet_01")
     place("potted_plant_02", x0 + 0.4, RY1 - 0.45, F, rot=10, scale=1.2, atlas=None, name="potted_plant_02")
     place("fancy_picture_frame_01", x0 + 0.01, 16.4, F + 1.85, rot=90, scale=2.4, solid=False,
           name="fancy_picture_frame_01")
@@ -306,13 +306,13 @@ def corridor():
           name="ornate_mirror_01")
     for x in [-12.4 + i * 3.2 for i in range(11)]:
         if x < CX1 - 0.5:
-            A.downlight(x, (CY0 + CY1) / 2, F + FH, 14, WARM)
+            A.downlight(x, (CY0 + CY1) / 2, F + FH, 24, WARM)
     for y in (-5.0, -1.5, 2.0, 5.5, 8.6):
-        A.downlight((LX0 + LX1) / 2 + 0.3, y, F + FH, 14, WARM)
+        A.downlight((LX0 + LX1) / 2 + 0.3, y, F + FH, 24, WARM)
     for x in (-12.0, -8.0, -3.2, 0.8, 7.0, 13.6, 18.0):
-        A.sconce("x", CY1, -1, x, F + 1.75, 7, WARM)
+        A.sconce("x", CY1, -1, x, F + 1.75, 14, WARM)
     for y in (-3.25, 0.25):
-        A.sconce("y", LX0, 1, y, F + 1.75, 7, WARM)
+        A.sconce("y", LX0, 1, y, F + 1.75, 14, WARM)
     npc("guest_elev1", "guest_male_b", "phone", 18.6, 4.5, F, 160)
     npc("guest_corr1", "guest_female_a", "idle_b", -2.6, 11.5, F, 70)
 
@@ -332,7 +332,7 @@ SHOTS = {
     "up_elevhall": ((18.2, 9.8, F + 1.6), (17.2, -6.0, F + 1.0)),
     "up_101": ((-9.6, 12.8, F + 1.6), (-13.2, 17.5, F + 0.6)),
     "up_102": ((-7.9, 12.8, F + 1.6), (-4.3, 17.5, F + 0.6)),
-    "up_suite_living": ((-1.1, 12.8, F + 1.6), (-3.4, 17.8, F + 0.8)),
+    "up_suite_living": ((-1.1, 13.5, F + 1.6), (-3.4, 17.8, F + 0.8)),
     "up_suite_bed": ((0.8, 13.6, F + 1.6), (3.4, 17.8, F + 0.6)),
     "up_hk": ((11.5, 12.7, F + 1.6), (14.2, 17.5, F + 1.0)),
 }

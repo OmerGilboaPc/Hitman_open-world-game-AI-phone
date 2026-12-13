@@ -28,8 +28,13 @@ core/Assets.ts           loaders (GLTF + meshopt, HDR, textures, JSON), byte-acc
 render/Renderer.ts       WebGLRenderer + post chain (exposure/WB, bloom, ACES, vignette, AA)
 render/StaticMaterial.ts shader patches for baked surfaces (see below)
 render/PerfMonitor.ts    FPS/frame time stats, adaptive resolution
-world/Lobby.ts           level loader: lightmaps, probe, materials, collision, light grid
-world/Collision.ts       AABB push-out, walkable flats/ramps, ray casts, spatial grid
+world/Hotel.ts           level loader (M2): manifest, zone streaming, per-zone lightmaps/probes,
+                         materials, door-leaf re-parenting, portal culling, light grid
+world/Zones.ts           pure logic: zone lookup, portal BFS visibility, ceiling regions
+world/Doors.ts           door states (auto swing / slide / locked), collider switching
+world/Elevators.ts       call / ride state machine; Game supplies the fade + teleport
+world/Collision.ts       AABB push-out, walkable flats/ramps, ray casts, spatial grid,
+                         per-box enable flags (door colliders)
 characters/CharacterFactory.ts  model + shared animation library loading, cloning
 characters/Character.ts  AnimationMixer wrapper, cross-fades, additive crouch-walk, clip speeds
 characters/Player.ts     movement, collision, ground following, animation selection/sync
@@ -38,16 +43,50 @@ ui/TouchControls.ts      floating joystick, look zone, buttons (pointer events, 
 ui/UI.ts, ui/style.css   loading/title/pause/settings/HUD/inventory/rotate hint
 ```
 
+## Hotel structure (Milestone 2)
+
+The whole hotel is **one Blender scene** (so light bounces between rooms through open doorways
+and windows are correct) split into **11 zones**: `lobby`, `restaurant`, `bar`, `kitchen`,
+`service`, `upper` (first-floor corridor + elevator hall), `room101`, `room102`, `suite`,
+`housekeeping`, `elevators`. Every builder call, prop, light, door and collider is tagged with a
+zone. Per zone the build writes a glTF (`{zone}.gltf` + `.bin`), its lightmap atlases and an
+equirect reflection probe; the manifest lists zones (boxes, label, probe), portals, doors,
+elevators, colliders, walkables, ceiling regions, NPC spawns and the light grid.
+
+**Streaming.** `Hotel.load()` blocks only on `lobby` + `elevators` (what you can see at the
+spawn); the other zones stream in the background in a fixed order (restaurant, bar, upper,
+service, kitchen, rooms, …). A door stays shut until both its zones have loaded. Each zone's
+shaders are pre-compiled as it arrives.
+
+**Portal culling.** Each frame the camera's zone (and the player's) is the start of a
+breadth-first walk through portals (doorways, archways, elevator openings) whose door is open
+(glass doors always count as open) and whose opening intersects the view frustum, depth ≤ 3.
+Zones not reached are hidden, and so are their NPCs (no skinning or animation cost). Door leaves
+are drawn when either neighbouring zone is visible.
+
+**Doors** swing open automatically, away from the player, when they come within ~1.8–2.4 m, and
+close 0.6 s after they leave, never onto them. A door's collider box is enabled only while it is
+fully closed. Locked doors (rooms 104/105, bathrooms, store, cold room) keep their collider and
+show a *Locked* prompt. **Elevators**: interact at a landing to call a car (landing doors slide
+open), interact inside to ride; the doors close, the screen fades, car and player move 4 m,
+doors open on the other floor. Cars never move with a door open.
+
+**Reflections** use the probe of the zone the camera is in (`scene.environment` follows the
+camera), and static materials are box-projected with their own zone's probe.
+
 ## Rendering
 
-**Static world = fully baked.** The lobby is lit offline in Cycles (path traced, 64 spp, then
-denoised with OIDN) into three lightmap atlases:
+**Static world = fully baked.** The hotel is lit offline in Cycles (path traced; 64 spp for the
+lobby, 32 spp elsewhere; denoised with OIDN) into per-zone lightmap atlases:
 
 | Atlas | Content | Size | UVs |
 |---|---|---|---|
-| A | floors, stairs, rugs, exterior paving | 2048² | smart UV project |
-| B | walls, ceilings, desk, doors, columns | 2048² | lightmap pack |
-| C | furniture props | 1024² | each prop's own UV0 packed into cells |
+| `{zone}_A` | architecture: floors, walls, ceilings, joinery | lobby 2048², others sized by area (~450 texels/m², multiples of 256, ≤ 2048) | smart UV project |
+| `lobby_B` | lobby walls, ceilings, desk, doors, columns | 2048² | lightmap pack |
+| `lobby_C`, `{zone}_P` | furniture props | lobby 1024², others by area | each prop's own UV0 packed into cells |
+
+Static meshes are merged per (zone, atlas, 8 m cell) to keep draw calls down; glass is merged
+separately and never baked.
 
 The bake stores *irradiance only* (no albedo), so albedo textures keep full resolution and can be
 re-graded without re-baking. Lightmaps are stored as 8-bit sRGB with a per-atlas scale
@@ -63,8 +102,10 @@ re-graded without re-baking. Lightmaps are stored as 8-bit sRGB with a per-atlas
 
 **Dynamic objects (characters)** use the same probe as IBL, one soft key light (shadow map on the
 High profile, composited onto invisible `ShadowMaterial` floor catchers), a blob contact shadow,
-and a per-character tint sampled from a **baked light grid** (floor irradiance on a 1 m grid for
-the ground floor and mezzanine), so people darken under the mezzanine and warm near lamps.
+and a per-character tint sampled from a **baked light grid** (floor irradiance on a 1 m grid
+over the whole hotel at heights 0, 2 and 4 m, normalised per zone to the irradiance at that
+zone's probe), so people darken under the mezzanine and warm near lamps. The shadow catcher is a
+single 9 m plane that follows the player.
 
 **Post chain** (one merged pass): exposure + white balance → bloom (mip blur, threshold 1.6, only
 true emitters/highlights) → ACES filmic tone mapping → vignette → AA. HDR (half float) buffers.
@@ -78,6 +119,7 @@ true emitters/highlights) → ACES filmic tone mapping → vignette → AA. HDR 
 | Bloom | 7 levels | 5 levels |
 | Character shadow map | 2048 PCF soft | off (blob shadows only) |
 | Anisotropy | 8 | 4 |
+| Distant NPC animation (> 12 m) | every frame | every 2nd frame |
 
 Adaptive resolution steps the pixel ratio down 12% when the smoothed frame time exceeds the target
 by 18% for 1.5 s, and back up 7% after 4 s of headroom.
@@ -107,18 +149,26 @@ pulls in fast / eases out slowly; it also respects the local ceiling height.
 
 ```
 tools/fetch_assets.py          Poly Haven API + ambientCG downloads, licence metadata
-tools/blender/build_lobby.py   architecture (procedural), furniture placement, materials,
-                               lights, colliders/walkables, lightmap UVs, Cycles bake, probe,
-                               reference renders, glTF export, manifest
-tools/blender/post_lobby.py    dilate + OIDN + encode lightmaps, light grid, exterior backdrop
+tools/blender/build_hotel.py   M2 orchestrator: builds the zone modules in tools/blender/hotel/
+                               (common, arch, lobby, restaurant, bar, service, upper, elevators),
+                               lightmap UVs, Cycles bake per atlas, light grid, probes per zone,
+                               preview stills, merge, per-zone glTF export, manifest
+tools/blender/post_hotel.py    dilate + OIDN + encode lightmaps, exterior backdrop
+tools/blender/build_lobby.py,
+tools/blender/post_lobby.py    Milestone 1 lobby-only build (kept for reference)
 tools/blender/build_characters.py  Rocketbox FBX -> glTF (PBR rebuild, retargeted anim libraries)
-tools/optimize-assets.mjs      dedup/prune, prop texture 512² + WebP, foliage simplification,
-                               meshopt compression, lightmaps -> WebP, animation track pruning
+tools/optimize-assets.mjs      hotel: shared content-hashed WebP textures in tex/ (hero surfaces
+                               1024², other architecture 512², prop albedo 512², prop normal/ARM
+                               256², small items 256²), foliage simplification, meshopt per zone,
+                               lightmaps -> WebP, probes + backdrop; characters: track pruning
 tools/screenshot.mjs           headless Chromium test drive (desktop + emulated iPhone)
+tools/hotel-test.mjs           M2 navigation test: zones/NPCs load, every door both ways, locked
+                               doors, service stair, elevator ride, per-view stats + screenshots
 ```
 
-Download size of the slice: ~17 MB total (lobby 4.6 MB, lightmaps 3.6 MB, probe 1.5 MB,
-characters 6.5 MB, JS 260 KB gzipped).
+Download size: see PROJECT_STATE.md (numbers are measured on each build). Runtime texture
+sharing: `Assets.ts` registers a GLTFLoader plugin that returns the same `THREE.Texture` for the
+same URI + sampler, so a texture used by several zones is decoded and uploaded once.
 
 ## Coordinate conventions
 

@@ -35,8 +35,9 @@ from hotel import common as C  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--quick", action="store_true", help="low-res textures, lightmaps and samples")
-ap.add_argument("--samples", type=int, default=64)
-ap.add_argument("--density", type=float, default=900.0, help="lightmap texels per m^2 (before rounding)")
+ap.add_argument("--samples", type=int, default=64, help="bake samples for the lobby (M1 benchmark)")
+ap.add_argument("--samples-other", type=int, default=32, help="bake samples for the other zones (OIDN-denoised)")
+ap.add_argument("--density", type=float, default=450.0, help="lightmap texels per m^2 (before rounding)")
 ap.add_argument("--no-bake", action="store_true")
 ap.add_argument("--no-probe", action="store_true")
 ap.add_argument("--preview", action="store_true", help="render Cycles preview stills (real lights)")
@@ -48,6 +49,7 @@ ap.add_argument("--save-blend", action="store_true")
 args = ap.parse_args()
 if args.quick:
     args.samples = min(args.samples, 16)
+    args.samples_other = min(args.samples_other, 16)
     args.density = min(args.density, 160.0)
 
 MODULES = ["lobby", "restaurant", "bar", "service", "upper", "elevators"]
@@ -128,7 +130,8 @@ FIXED_RES = {"lobby_A": 2048, "lobby_B": 2048, "lobby_C": 1024}
 
 
 def objects_in(atlas):
-    return [o for o in meshes if INFO[o.name]["atlas"] == atlas]
+    # glass is never lightmapped (transparent, hidden from render while baking)
+    return [o for o in meshes if INFO[o.name]["atlas"] == atlas and not is_glass(o)]
 
 
 def surface_area(objs):
@@ -145,10 +148,8 @@ def atlas_res(atlas, objs):
         return r // 4 if args.quick else r
     area = surface_area(objs)
     want = math.sqrt(area * args.density / 0.62)
-    r = 256
-    while r < want and r < 2048:
-        r *= 2
-    return r
+    # multiples of 256 (WebGL2 handles non-power-of-two lightmaps without mips)
+    return int(min(2048, max(256, math.ceil(want / 256) * 256)))
 
 
 def pack_uv0_cells(objs, atlas, res):
@@ -238,6 +239,7 @@ def bake_atlas(atlas, objs, res):
     scene.render.bake.use_pass_color = False
     scene.render.bake.use_pass_direct = True
     scene.render.bake.use_pass_indirect = True
+    scene.cycles.samples = args.samples if atlas.startswith("lobby_") else args.samples_other
     t = time.time()
     bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, uv_layer="lightmap", margin=6,
                         use_clear=True)
@@ -270,6 +272,149 @@ if not args.no_bake:
         bake_atlas(a, objects_in(a), RES[a])
     for o in glass_objs:
         o.hide_render = False
+
+# ---------------------------------------------------------------------------------- light grid
+LUM = np.array([0.2126, 0.7152, 0.0722], np.float32)
+
+
+def build_light_grid(cell=1.0, levels=(0.0, 2.0, 4.0)):
+    """Irradiance on a horizontal grid (for skinned characters), sampled from the raw bakes under
+    each grid point and normalised per zone to the irradiance near that zone's probe (the IBL that
+    lights characters there). Written to light_grid.json; post-processing is not needed."""
+    from mathutils import geometry
+    raws = {}
+    for a in ATLASES:
+        f = os.path.join(C.BUILD, f"lm_{a}_raw.npy")
+        if os.path.exists(f):
+            raws[a] = np.load(f)
+    if not raws:
+        return None
+    dg = bpy.context.evaluated_depsgraph_get()
+    allb = [b for zd in C.ZONES.values() for b in zd["boxes"]]
+    bx0 = math.floor(min(b[0] for b in allb)) - 1
+    bx1 = math.ceil(max(b[3] for b in allb)) + 1
+    by0 = math.floor(min(b[1] for b in allb)) - 1
+    by1 = math.ceil(max(b[4] for b in allb)) + 1
+    # game grid: x = bx, z = -by
+    gx0, gz0 = bx0, -by1
+    nx = int((bx1 - bx0) / cell) + 1
+    nz = int((by1 - by0) / cell) + 1
+    tri_cache = {}
+
+    def sample(obj, fi, loc_world):
+        inf = INFO.get(obj.name)
+        if not inf or inf["atlas"] not in raws:
+            return None
+        img = raws[inf["atlas"]]
+        r = img.shape[0]
+        me = obj.data
+        uv = me.uv_layers.get("lightmap")
+        if uv is None:
+            return None
+        if obj.name not in tri_cache:
+            me.calc_loop_triangles()
+            d = {}
+            for t in me.loop_triangles:
+                d.setdefault(t.polygon_index, []).append(t)
+            tri_cache[obj.name] = d
+        loc = obj.matrix_world.inverted() @ loc_world
+        tris = tri_cache[obj.name].get(fi, [])
+        if not tris:
+            return None
+        pick = next((t for t in tris if geometry.intersect_point_tri(
+            loc, *(me.vertices[v].co for v in t.vertices))), tris[0])
+        va, vb, vc = (me.vertices[v].co for v in pick.vertices)
+        ua, ub, uc = (Vector((*uv.data[li].uv, 0)) for li in pick.loops)
+        q = geometry.barycentric_transform(loc, va, vb, vc, ua, ub, uc)
+        x = int(np.clip(q.x * r, 2, r - 3))
+        y = int(np.clip((1 - q.y) * r, 2, r - 3))
+        win = img[y - 2:y + 3, x - 2:x + 3].reshape(-1, 3)
+        ok = win.max(axis=1) > 1e-6
+        return win[ok].mean(axis=0) if ok.any() else None
+
+    def zone_of(bx, by, bz):
+        best, vol = None, 1e9
+        for zid, zd in C.ZONES.items():
+            for b in zd["boxes"]:
+                if b[0] <= bx <= b[3] and b[1] <= by <= b[4] and b[2] - 0.1 <= bz <= b[5]:
+                    v = (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2])
+                    if v < vol:
+                        best, vol = zid, v
+        return best
+
+    # reference irradiance per zone: median of samples near the probe, at the probe's floor level
+    raw_levels = []
+    zone_grid = []
+    for ly in levels:
+        data = np.full((nz, nx, 3), np.nan, np.float32)
+        zg = [[None] * nx for _ in range(nz)]
+        for j in range(nz):
+            for i in range(nx):
+                bx, by = gx0 + i * cell, -(gz0 + j * cell)
+                zg[j][i] = zone_of(bx, by, ly + 0.5)
+                hit, loc, nrm, fi, obj, _ = scene.ray_cast(dg, Vector((bx, by, ly + 1.2)), Vector((0, 0, -1)),
+                                                          distance=ly + 1.4)
+                if not hit or nrm.z < 0.7 or obj is None:
+                    continue
+                v = sample(obj, fi, loc)
+                if v is not None:
+                    data[j, i] = v
+        raw_levels.append(data)
+        zone_grid.append(zg)
+    refs = {}
+    for zid, zd in C.ZONES.items():
+        px, py, pz = zd["probe"]
+        li = int(np.argmin([abs((pz - 1.5) - ly) for ly in levels]))
+        vals = []
+        for j in range(nz):
+            for i in range(nx):
+                bx, by = gx0 + i * cell, -(gz0 + j * cell)
+                v = raw_levels[li][j, i]
+                if math.hypot(bx - px, by - py) < 3.5 and not np.isnan(v[0]) and zone_grid[li][j][i] == zid:
+                    vals.append(float(v @ LUM))
+        refs[zid] = float(np.median(vals)) if vals else None
+    fallback = float(np.median([r for r in refs.values() if r])) if any(refs.values()) else 1.0
+    out_levels = []
+    for li, ly in enumerate(levels):
+        data = raw_levels[li]
+        norm = np.full_like(data, np.nan)
+        for j in range(nz):
+            for i in range(nx):
+                if np.isnan(data[j, i, 0]):
+                    continue
+                ref = refs.get(zone_grid[li][j][i]) or fallback
+                norm[j, i] = data[j, i] / ref
+        mask = ~np.isnan(norm[..., 0])
+        if not mask.any():
+            continue
+        filled = np.where(mask[..., None], norm, 0).astype(np.float32)
+        for _ in range(40):  # grow valid cells into holes (furniture footprints, walls)
+            if mask.all():
+                break
+            acc = np.zeros_like(filled)
+            cnt = np.zeros(mask.shape, np.float32)
+            for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                sm = np.roll(np.roll(mask, dy, 0), dx, 1)
+                acc += np.roll(np.roll(filled, dy, 0), dx, 1) * sm[..., None]
+                cnt += sm
+            grow = (~mask) & (cnt > 0)
+            filled[grow] = acc[grow] / cnt[grow][:, None]
+            mask = mask | grow
+        lum = np.maximum(filled @ LUM, 1e-4)
+        c = filled * (np.power(lum, 0.6) / lum)[..., None]
+        c = np.clip(c, 0.22, 1.8)
+        out_levels.append({"y": ly, "data": [round(float(v), 2) for v in c.reshape(-1)]})
+        C.log(f"light grid y={ly}: {nx}x{nz} range {c.min():.2f}..{c.max():.2f}")
+    C.log("light grid refs " + ", ".join(f"{k}={v:.3f}" for k, v in refs.items() if v))
+    return {"origin": [gx0, gz0], "cell": cell, "nx": nx, "nz": nz, "levels": out_levels}
+
+
+if not args.no_bake:
+    grid = build_light_grid()
+    if grid:
+        with open(os.path.join(C.BUILD, "light_grid.json"), "w") as f:
+            json.dump(grid, f)
+
 
 # ---------------------------------------------------------------------------------- probes
 def render_pano(loc, path, w, samples):
@@ -424,13 +569,27 @@ for z in built_zones:
                     "probe": {"file": f"probe_{z}.hdr", "position": g(zd["probe"]),
                               "box": {"min": [pb[0], pb[2], -pb[4]], "max": [pb[3], pb[5], -pb[1]]}}}
 
+
+
+def door_thresholds(doors, colliders):
+    """Every doorway gets a walkable strip across the wall thickness (game space), so doors built
+    by hand (lobby facades) are as walkable as those made by arch.door()."""
+    out = []
+    for d in doors:
+        b = colliders[d["collider"]]
+        y = d["center"][1]
+        out.append({"type": "flat", "min": [b["min"][0] - 0.05, b["min"][2] - 0.05],
+                    "max": [b["max"][0] + 0.05, b["max"][2] + 0.05], "h": y})
+    return out
+
+
 manifest = {
     "version": 2,
     "zones": zones_out,
     "lightmaps": LM_META,
     "objects": objects_manifest,
     "colliders": C.COLLIDERS,
-    "walkable": C.WALKABLE,
+    "walkable": C.WALKABLE + door_thresholds(C.DOORS, C.COLLIDERS),
     "ceilings": C.CEILINGS,
     "doors": C.DOORS,
     "portals": [p for p in C.PORTALS if p["a"] in zones_out and p["b"] in zones_out],
@@ -438,6 +597,9 @@ manifest = {
     "spawn": {"position": g((0.0, -7.3, 0.0)), "rotY": 0.0},
     "npcs": [n for n in C.NPCS if n["zone"] in zones_out],
 }
+lg_path = os.path.join(C.BUILD, "light_grid.json")
+if os.path.exists(lg_path):
+    manifest["lightGrid"] = json.load(open(lg_path))
 with open(os.path.join(C.BUILD, "manifest.json"), "w") as f:
     json.dump(manifest, f, indent=1)
 if args.save_blend:
