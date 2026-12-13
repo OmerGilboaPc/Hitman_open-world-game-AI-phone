@@ -7,3 +7,4 @@ asset-src
 /playwright-report
 /tools/.cache
 build
+__pycache__/
