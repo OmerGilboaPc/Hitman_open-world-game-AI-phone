@@ -35,11 +35,14 @@ const CELL = 2;
 export class CollisionWorld {
   readonly boxes: AABB[];
   readonly walkables: Walkable[];
+  /** Per-box enable flag (door colliders are switched off while the door is open). */
+  readonly enabled: Uint8Array;
   private grid = new Map<number, number[]>();
 
   constructor(boxes: AABB[], walkables: Walkable[]) {
     this.boxes = boxes;
     this.walkables = walkables;
+    this.enabled = new Uint8Array(boxes.length).fill(1);
     boxes.forEach((b, i) => {
       const x0 = Math.floor(b.min[0] / CELL);
       const x1 = Math.floor(b.max[0] / CELL);
@@ -71,6 +74,10 @@ export class CollisionWorld {
 
   private tmp = new Set<number>();
 
+  setEnabled(index: number, on: boolean): void {
+    if (index >= 0 && index < this.enabled.length) this.enabled[index] = on ? 1 : 0;
+  }
+
   /**
    * Push a vertical cylinder (feet at y, given radius/height) out of solid boxes.
    * stepHeight: obstacles whose top is below feet + stepHeight are ignored (handled by ground).
@@ -81,6 +88,7 @@ export class CollisionWorld {
     for (let iter = 0; iter < 3; iter++) {
       let moved = false;
       for (const i of this.near(p.x, p.z, radius + 0.5, this.tmp)) {
+        if (!this.enabled[i]) continue;
         const b = this.boxes[i];
         if (b.max[1] <= p.y + stepHeight || b.min[1] >= p.y + height) continue;
         const cx = clamp(p.x, b.min[0], b.max[0]);
@@ -148,6 +156,7 @@ export class CollisionWorld {
     const ez = oz + dz * maxT;
     const cands = this.nearSegment(ox, oz, ex, ez);
     for (const i of cands) {
+      if (!this.enabled[i]) continue;
       const b = this.boxes[i];
       if (filter && !filter(b)) continue;
       let t0 = 0;
