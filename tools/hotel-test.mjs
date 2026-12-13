@@ -132,7 +132,7 @@ try {
           await teleport(page, from[0], c[1], from[1], c[0], c[2]);
           const p0 = await player(page);
           const p = await walkTo(page, to[0], to[1], { run: false, maxSteps: 40 });
-          if (Math.hypot(p.x - p0.x, p.z - p0.z) < 0.3) continue;
+          if (Math.hypot(p.x - p0.x, p.z - p0.z) < 0.3 || Math.abs(p.y - c[1]) > 0.5) continue;
           const side0 = (from[0] - c[0]) * n[0] + (from[1] - c[2]) * n[1];
           const side1 = (p.x - c[0]) * n[0] + (p.z - c[2]) * n[1];
           res = { blocked: Math.sign(side0) === Math.sign(side1), prompt: (await info(page)).prompt };
@@ -295,6 +295,14 @@ try {
   const mi = await info(mp);
   report('mobile profile: all zones load', ml, `profile=${mi.profile} actors=${mi.actors}`);
   console.log('mobile stats:', await mp.evaluate(() => window.__game.stats()));
+  // no full-screen overlay (fade, toast, HUD) may sit above the thumb zones
+  const hits = await mp.evaluate(() => {
+    const w = innerWidth, h = innerHeight;
+    const at = (x, y) => document.elementFromPoint(x, y)?.className ?? '';
+    return { left: at(w * 0.18, h * 0.7), right: at(w * 0.6, h * 0.5) };
+  });
+  report('mobile: touch zones receive touches', /touch-left/.test(hits.left) && /touch-right/.test(hits.right),
+    `left=${hits.left} right=${hits.right}`);
   await shot(mp, 'mobile_hotel_hud');
   await mp.close();
   await phone.close();

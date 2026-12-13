@@ -88,6 +88,16 @@ for atlas in sorted(manifest["lightmaps"].keys()):
     print(f"lightmap {atlas}: {res}px coverage {cover:.3f} scale {scale:.3f} mean {float(lum.mean()):.3f}")
 
 
+# ---------------------------------------------------------------- zone exposure grades
+# Per-zone exposure applied at runtime to baked light + reflections (like grading each room).
+# Chosen from the software-rendered review: white-tiled kitchen/staff areas read washed out,
+# walnut-panelled first floor and guest rooms read too dark, next to the lobby benchmark.
+GAIN = {"kitchen": 0.62, "service": 0.8, "housekeeping": 0.9, "upper": 1.9, "room101": 1.6, "room102": 1.7,
+        "suite": 1.5, "bar": 1.3}
+for z, zd in manifest["zones"].items():
+    zd["gain"] = GAIN.get(z, 1.0)
+
+
 # ---------------------------------------------------------------- 2. exterior backdrop
 def build_background():
     path = os.path.join(SRC, "polyhaven", "hdri", "neuer_zollhof.hdr")

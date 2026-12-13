@@ -180,6 +180,7 @@ export class Hotel {
     probeTex.dispose();
     z.envMap = envRT.texture;
 
+    const gain = z.def.gain ?? 1;
     const lmByAtlas = new Map<string, { tex: THREE.Texture; intensity: number }>();
     lmEntries.forEach(([atlas, meta], i) => {
       const t = lightmaps[i];
@@ -189,7 +190,7 @@ export class Hotel {
       t.minFilter = THREE.LinearFilter;
       t.magFilter = THREE.LinearFilter;
       t.needsUpdate = true;
-      lmByAtlas.set(atlas, { tex: t, intensity: meta.scale * Math.PI });
+      lmByAtlas.set(atlas, { tex: t, intensity: meta.scale * Math.PI * gain });
     });
 
     const scene = gltf.scene;
@@ -227,7 +228,7 @@ export class Hotel {
       if (!mat) {
         mat = src.clone();
         mat.envMap = z.envMap;
-        mat.envMapIntensity = 1.0;
+        mat.envMapIntensity = gain;
         for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap]) {
           if (t) t.anisotropy = this.profile.anisotropy;
         }
@@ -286,7 +287,7 @@ export class Hotel {
         depthWrite: false,
         side: THREE.DoubleSide,
         envMap: z.envMap,
-        envMapIntensity: 1.2,
+        envMapIntensity: 1.2 * (z.def.gain ?? 1),
       });
       g.name = 'Glass';
       patchStaticMaterial(g, { lightmapped: false, boxProjection: z.probe });
@@ -302,6 +303,11 @@ export class Hotel {
 
   envFor(zone: string | null): THREE.Texture | null {
     return (zone && this.zones.get(zone)?.envMap) || this.zones.get('lobby')?.envMap || null;
+  }
+
+  /** Exposure grade of a zone (characters' IBL follows it so they sit in the room's light). */
+  gainOf(zone: string | null): number {
+    return (zone && this.manifest.zones[zone]?.gain) || 1;
   }
 
   label(zone: string | null): string {

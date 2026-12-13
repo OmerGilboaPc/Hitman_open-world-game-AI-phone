@@ -178,7 +178,8 @@ async function optimiseHotel() {
   const encoded = new Map(); // source uri -> output uri
   const bufs = new Map(); // output uri -> bytes
   // Poly Haven props (…_diff_1k etc.): albedo 512, packed ARM / normal / roughness 256; small
-  // table-top items 256 throughout. Architectural materials: hero 1024, others 512.
+  // table-top items 256 throughout. Architectural materials: hero albedo 1024 (detail maps 512),
+  // others 512 (detail maps 256).
   const SMALL = /(goblet|vase|binder|stationery|laptop|clock|tea_set|cleaner|suitcase|statue|bust|crate|brass_pan|pot_enamel|cash|desk_lamp|wicker|mantel)/i;
   const texSize = (key) => {
     const prop = /_(1k|2k)\b/i.test(key);
@@ -186,6 +187,9 @@ async function optimiseHotel() {
       if (SMALL.test(key)) return 256;
       return /_diff_|_col|artwork_diff|canvas_diff|opacity/i.test(key) ? 512 : 256;
     }
+    // architecture: detail maps (normal / roughness) carry less than albedo at phone resolution
+    const detail = /(_nrm|_rgh|_n\.|_nor)/i.test(key);
+    if (detail) return HERO.test(key) ? 512 : 256;
     return HERO.test(key) ? 1024 : 512;
   };
   let texBytes = 0;

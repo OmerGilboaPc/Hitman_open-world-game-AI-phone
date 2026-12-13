@@ -229,7 +229,7 @@ def kitchen():
     # lighting
     for x in (22.0, 25.0, 28.0, 31.0):
         for y in (11.0, 14.0, 16.4):
-            fluorescent(x, y, KH, energy=60)
+            fluorescent(x, y, KH, energy=32)
     # NPCs
     npc("chef_line", "chef", "idle", 24.6, KY1 - 1.35, 0.0, 0)
     npc("chef_pass", "chef", "wait", 27.6, 14.85, 0.0, 180)
@@ -438,7 +438,7 @@ def corridor():
     walk_flat(CX0, CX1, CY0, CY1, 0.0)
     ceiling(CX0, CX1, CY0, CY1, 0.0, CH)
     for x in [-4.4 + i * 2.6 for i in range(10)]:
-        fluorescent(x, (CY0 + CY1) / 2, CH, along="x", energy=38, color=K(3600))
+        fluorescent(x, (CY0 + CY1) / 2, CH, along="x", energy=30, color=K(3600))
     # doors off the corridor
     A.door("office", ["service", "service"], "x", CY1, RY0, D_OFFICE[0], D_OFFICE[1], 0.0, D_OFFICE[2], "service",
            swing=1, leaf_mat="walnut", frame_mat="walnut", reveal_mat="paint_staff", label="Back office",

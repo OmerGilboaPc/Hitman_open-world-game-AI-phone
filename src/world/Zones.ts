@@ -16,6 +16,8 @@ export interface ZoneDef {
   boxes: Box3Like[];
   level: number;
   probe: { file: string; position: [number, number, number]; box: Box3Like };
+  /** exposure grade for this zone's baked light and reflections (1 = as baked) */
+  gain?: number;
 }
 
 export interface PortalDef {

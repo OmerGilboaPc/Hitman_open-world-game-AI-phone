@@ -86,7 +86,7 @@ def bed(key, cx, cy, d, length, width, cover="velvet_gold", head="velvet_green")
     collide(*lbox(cx, cy, d, 0.0, length + 0.04, -width / 2 - 0.06, width / 2 + 0.06, z, z + 0.62), kind="prop")
 
 
-def nightstand_pair(cx, cy, d, width, energy=9):
+def nightstand_pair(cx, cy, d, width, energy=14):
     for s in (-1, 1):
         mn, mx = lbox(cx, cy, d, 0.0, 0.42, s * (width / 2 + 0.33) - 0.2, s * (width / 2 + 0.33) + 0.2, 0, 0)
         x, y = (mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2
@@ -148,8 +148,8 @@ def room101():
     rug = mb("R101_Rug", "rug", "A")
     rug.box((x0 + 1.2, 15.1, F), (x0 + 3.4, 18.0, F + 0.012), 1.4, skip=("-z",))
     for (x, y) in ((-10.3, 15.2), (-12.0, 18.0)):
-        A.downlight(x, y, F + FH, 12, WARM)
-    A.downlight(-10.3, 13.3, F + FH, 10, WARM)
+        A.downlight(x, y, F + FH, 22, WARM)
+    A.downlight(-10.3, 13.3, F + FH, 18, WARM)
 
 
 def room102():
@@ -159,7 +159,7 @@ def room102():
     for (y, k) in ((15.45, "a"), (17.55, "b")):
         bed(f"R102_Bed_{k}", x1, y, "-x", 2.0, 1.05, cover="velvet_green", head="leather")
     ns = place("ClassicNightstand_01", x1 - 0.22, 16.5, F, rot=-90, name="ClassicNightstand_01")
-    A.table_lamp(x1 - 0.22, 16.5, top_of(ns), 10, WARM, shade_r=0.11, height=0.45)
+    A.table_lamp(x1 - 0.22, 16.5, top_of(ns), 15, WARM, shade_r=0.11, height=0.45)
     place("GothicCommode_01", x0 + 0.32, 16.5, F, rot=90, name="GothicCommode_01")
     place("ornate_mirror_01", x0 + 0.01, 16.5, F + 2.05, rot=90, scale=1.4, solid=False, name="ornate_mirror_01")
     place("modern_arm_chair_01", -7.3, 18.0, F, rot=160, scale=0.95, name="modern_arm_chair_01")
@@ -168,8 +168,8 @@ def room102():
     rug = mb("R102_Rug", "rug", "A")
     rug.box((-7.2, 15.0, F), (-5.0, 18.0, F + 0.012), 1.4, skip=("-z",))
     for (x, y) in ((-6.4, 15.6), (-6.4, 17.8)):
-        A.downlight(x, y, F + FH, 12, WARM)
-    A.downlight(-7.9, 13.3, F + FH, 10, WARM)
+        A.downlight(x, y, F + FH, 22, WARM)
+    A.downlight(-7.9, 13.3, F + FH, 18, WARM)
 
 
 def suite():
@@ -208,7 +208,7 @@ def suite():
     place("ornate_mirror_01", div1 + 0.01, 16.6, F + 2.05, rot=90, scale=1.4, solid=False, name="ornate_mirror_01")
     place("modern_arm_chair_01", 1.0, 18.0, F, rot=200, scale=0.95, name="modern_arm_chair_01")
     for (x, y) in ((-2.6, 13.4), (1.5, 15.3), (1.5, 17.8)):
-        A.downlight(x, y, F + FH, 11, WARM)
+        A.downlight(x, y, F + FH, 20, WARM)
 
 
 def housekeeping():
@@ -306,13 +306,13 @@ def corridor():
           name="ornate_mirror_01")
     for x in [-12.4 + i * 3.2 for i in range(11)]:
         if x < CX1 - 0.5:
-            A.downlight(x, (CY0 + CY1) / 2, F + FH, 24, WARM)
+            A.downlight(x, (CY0 + CY1) / 2, F + FH, 55, WARM)
     for y in (-5.0, -1.5, 2.0, 5.5, 8.6):
-        A.downlight((LX0 + LX1) / 2 + 0.3, y, F + FH, 24, WARM)
+        A.downlight((LX0 + LX1) / 2 + 0.3, y, F + FH, 55, WARM)
     for x in (-12.0, -8.0, -3.2, 0.8, 7.0, 13.6, 18.0):
-        A.sconce("x", CY1, -1, x, F + 1.75, 14, WARM)
+        A.sconce("x", CY1, -1, x, F + 1.75, 30, WARM)
     for y in (-3.25, 0.25):
-        A.sconce("y", LX0, 1, y, F + 1.75, 14, WARM)
+        A.sconce("y", LX0, 1, y, F + 1.75, 30, WARM)
     npc("guest_elev1", "guest_male_b", "phone", 18.6, 4.5, F, 160)
     npc("guest_corr1", "guest_female_a", "idle_b", -2.6, 11.5, F, 70)
 

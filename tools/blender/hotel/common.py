@@ -212,8 +212,11 @@ MAT = {}
 
 def init_materials(quick):
     """Shared material library. Zones reuse these so textures are shared across the hotel."""
-    global QUICK
+    global QUICK, TEXC
     QUICK = quick
+    # quick and full builds prepare textures at different sizes: keep separate caches
+    TEXC = os.path.join(ROOT, "build", "texcache", "quick" if quick else "full")
+    os.makedirs(TEXC, exist_ok=True)
     S2 = 2048 if not quick else 512
     S1 = 1024 if not quick else 512
     log("preparing textures")

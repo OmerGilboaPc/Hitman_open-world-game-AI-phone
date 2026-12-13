@@ -239,14 +239,14 @@ def build():
         place("Chandelier_01", x, y, BH - 0.2, scale=1.15, solid=False, atlas=None, name="Chandelier_01")
         add_light("L_Bar_Chandelier", "POINT", (x, y, BH - 0.85), 150, WARM2, size=0.3)
     for y in (2.2, 4.5, 6.4):
-        A.sconce("y", BX1, -1, y, 2.0, 22, WARM)
+        A.sconce("y", BX1, -1, y, 2.0, 30, WARM)
     for x in (-23.4, -16.2):
-        A.sconce("x", BY0, 1, x, 2.0, 22, WARM)
+        A.sconce("x", BY0, 1, x, 2.0, 30, WARM)
     for x in (-23.8, -19.45, -15.6):
-        A.sconce("x", BY1, -1, x, 2.0, 20, WARM)
+        A.sconce("x", BY1, -1, x, 2.0, 28, WARM)
 
     for (x, y) in ((-20.6, 0.4), (-16.4, 0.4), (-16.4, 3.2), (-20.6, 9.0), (-16.6, 9.0), (-20.6, 5.6)):
-        A.downlight(x, y, BH, 18, WARM)
+        A.downlight(x, y, BH, 26, WARM)
 
     # NPCs
     npc("bartender", "bartender", "idle", -24.35, 4.6, 0.0, -90)

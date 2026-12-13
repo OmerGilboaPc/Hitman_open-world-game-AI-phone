@@ -49,6 +49,8 @@ export class Game {
   private factory!: CharacterFactory;
   private playerZone: string | null = 'lobby';
   private travelling = false;
+  /** debug still cameras hide the player model */
+  private hidePlayer = false;
   private prompt: { kind: 'elevator' | 'locked'; label: string } | null = null;
   private catcher?: THREE.Mesh;
   private spawned = new Set<string>();
@@ -300,6 +302,7 @@ export class Game {
     this.input.enabled = true;
     this.state = 'play';
     this.travelling = false;
+    this.hidePlayer = false;
     void this.ui.fade(false, 1);
     const sp = this.hotel.manifest.spawn;
     this.player.teleport(new THREE.Vector3(...sp.position), sp.rotY + MANIFEST_YAW);
@@ -398,11 +401,13 @@ export class Game {
       }
       this.playerZone = this.hotel.zoneAt(p, this.playerZone) ?? this.playerZone;
       const vis = this.hotel.updateVisibility(this.cam.camera, this.state === 'title' ? null : this.playerZone);
-      this.scene.environment = this.hotel.envFor(this.hotel.cameraZone ?? this.playerZone);
+      const envZone = this.hotel.cameraZone ?? this.playerZone;
+      this.scene.environment = this.hotel.envFor(envZone);
+      this.scene.environmentIntensity = this.hotel.gainOf(envZone);
       if (this.state !== 'pause') {
         const step = this.profile.farAnimStep;
         for (const a of this.actors) {
-          const shown = a.zone === null || vis.has(a.zone);
+          const shown = a.zone === null ? !this.hidePlayer : vis.has(a.zone);
           a.character.root.visible = shown;
           if (!shown) continue;
           // distant characters animate at a reduced rate on mobile
@@ -549,6 +554,8 @@ export class Game {
         }),
       freeCam: (px: number, py: number, pz: number, tx: number, ty: number, tz: number) => {
         this.state = 'pause';
+        this.hidePlayer = true;
+        this.player.character.root.visible = false;
         this.ui.showPause(false);
         this.ui.showHUD(false);
         this.touch?.show(false);
