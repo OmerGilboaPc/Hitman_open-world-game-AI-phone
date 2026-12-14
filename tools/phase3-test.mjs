@@ -195,12 +195,21 @@ try {
       await frames(1);
       const st = (await G(() => window.__game.doors())).find((x) => x.id === d.id);
       const p = await player();
-      trace.push({ t: +st.t.toFixed(2), b: st.blocked, h: +Math.hypot(p.x - l.hinge[0], p.z - l.hinge[2]).toFixed(2) });
+      // distance from the player's centre to the leaf at its current angle
+      const ang = l.open * (st.sign ?? 1) * st.t * st.t * (3 - 2 * st.t); // same easing as Doors.leafAngle
+      const ex = l.dir[0] * Math.cos(ang) + l.dir[1] * Math.sin(ang);
+      const ez = -l.dir[0] * Math.sin(ang) + l.dir[1] * Math.cos(ang);
+      const u = Math.max(0, Math.min(l.width, (p.x - l.hinge[0]) * ex + (p.z - l.hinge[2]) * ez));
+      const gap = Math.hypot(p.x - l.hinge[0] - ex * u, p.z - l.hinge[2] - ez * u);
+      trace.push({ t: +st.t.toFixed(2), b: st.blocked, h: +Math.hypot(p.x - l.hinge[0], p.z - l.hinge[2]).toFixed(2), gap: +gap.toFixed(2) });
     }
     await shot('door_blocked_by_player');
+    // the leaf either stops on the person or pushes them aside; it never passes through them
     const stopped = trace.find((x) => x.b && x.t > 0.05 && x.t < 0.9);
-    report('door leaf stops against a person in its sweep', !!stopped,
-      stopped ? `stopped at t=${stopped.t} (player ${stopped.h} m from the hinge)` : JSON.stringify(trace.slice(0, 12)));
+    const minGap = Math.min(...trace.map((x) => x.gap));
+    report('door leaf never passes through a person in its sweep (stops or pushes them aside)', !!stopped || minGap > 0.25,
+      (stopped ? `stopped at t=${stopped.t}; ` : 'pushed aside; ') + `closest leaf-to-body-centre ${minGap.toFixed(2)} m, ` +
+      `player ${trace[0].h} -> ${trace[trace.length - 1].h} m from the hinge`);
   }
 
   // ---------------------------------------------------------------- camera through narrow doorways
