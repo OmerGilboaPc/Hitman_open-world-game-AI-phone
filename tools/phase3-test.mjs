@@ -43,6 +43,8 @@ await page.goto(base + `?capture&quality=${quality}&nofs&stats`);
 await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 600_000 });
 
 const G = (fn, a) => page.evaluate(fn, a);
+// ONLY=jump,crouch,doors,camera,npcs runs a subset of the sections
+const want = (k) => !process.env.ONLY || process.env.ONLY.split(',').includes(k);
 const frames = async (n) => {
   const s = await G(() => window.__game.info().frames);
   await page.waitForFunction((t) => window.__game.info().frames >= t, s + n, { timeout: 600_000 });
@@ -80,7 +82,7 @@ try {
   await frames(10);
 
   // ---------------------------------------------------------------- jump
-  {
+  if (want('jump')) {
     await teleport(0, 0, 4, 0, 0);
     await frames(10);
     await G(() => window.__game.jump());
@@ -101,7 +103,7 @@ try {
   }
 
   // ---------------------------------------------------------------- crouch
-  {
+  if (want('crouch')) {
     await teleport(0, 0, 4, 0, 0);
     await frames(15);
     const stand = await G(() => window.__game.feet());
@@ -152,7 +154,7 @@ try {
     return { n, s, c };
   };
   const hinged = manifest.doors.filter((d) => d.kind === 'swing' && !d.locked);
-  for (const d of hinged) {
+  for (const d of want('doors') ? hinged : []) {
     const { n, s, c } = doorSide(d);
     // approach from the side the leaf does NOT swing toward, so it opens away
     const from = [c[0] - n[0] * s * 1.6, c[2] - n[1] * s * 1.6];
@@ -169,7 +171,7 @@ try {
       `t=${st.t} sign=${st.sign}${ok1 ? '' : ' stuck going in'}${ok2 ? '' : ' stuck coming back'}`);
   }
   // a leaf meets someone standing in its sweep: it stops instead of passing through them
-  {
+  if (want('doors')) {
     const d = hinged.find((x) => x.id === 'r102');
     const l = d.leaves[0];
     const a = l.open * 0.55;
@@ -187,10 +189,11 @@ try {
   // ---------------------------------------------------------------- camera through narrow doorways
   const insideSolid = (x, y, z) => solids.some((b) => x > b.min[0] + 0.03 && x < b.max[0] - 0.03 && y > b.min[1] + 0.03 &&
     y < b.max[1] - 0.03 && z > b.min[2] + 0.03 && z < b.max[2] - 0.03);
-  for (const id of ['r101', 'r102', 'r103', 'hk', 'stair_1', 'office', 'security', 'stair_g', 'staff', 'reception']) {
+  for (const id of !want('camera') ? [] : ['r101', 'r102', 'r103', 'hk', 'stair_1', 'office', 'security', 'stair_g', 'staff', 'reception']) {
     const d = manifest.doors.find((x) => x.id === id);
     if (!d) continue;
     const { n, s, c } = doorSide(d);
+    console.log(`  … camera ${id} (${new Date().toISOString().slice(11, 19)})`);
     const from = [c[0] - n[0] * s * 2.2, c[2] - n[1] * s * 2.2];
     const to = [c[0] + n[0] * s * 1.8, c[2] + n[1] * s * 1.8];
     await teleport(from[0], c[1], from[1], c[0], c[2]);
@@ -220,7 +223,7 @@ try {
   }
 
   // ---------------------------------------------------------------- NPCs and audio
-  {
+  if (want('npcs')) {
     await teleport(0, 0, 2, 0, 0);
     const before = await G(() => window.__game.npcs());
     await frames(250);

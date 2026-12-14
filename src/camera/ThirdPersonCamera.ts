@@ -35,6 +35,7 @@ export class ThirdPersonCamera {
   private up = new THREE.Vector3();
   private side = new THREE.Vector3();
   private sp = new THREE.Vector3();
+  private sp2 = new THREE.Vector3();
   minPitch = -0.55;
   maxPitch = 1.05;
   /** Bounds used to keep the camera inside the building. */
@@ -101,22 +102,30 @@ export class ThirdPersonCamera {
     let wantShoulder = this.shoulder;
     const hs = this.cast(this.pivot, this.right, this.shoulder + this.radius + 0.05);
     if (hs !== null) wantShoulder = Math.max(0, hs - this.radius - 0.05);
+    // a side wall limits the shoulder at once (the pivot must never enter it)
     if (wantShoulder < this.currentShoulder || dt === 0) this.currentShoulder = wantShoulder;
-    else this.currentShoulder += (wantShoulder - this.currentShoulder) * Math.min(1, dt * 2.5);
-    const shoulderPivot = this.sp.copy(this.pivot).addScaledVector(this.right, this.currentShoulder);
 
-    // 2. boom: nearest hit over a small bundle of rays
+    // 2. boom: nearest hit over a small bundle of rays. When the over-the-shoulder boom is blocked
+    //    (typically by a jamb as the character steps through a narrow doorway) a centred boom is
+    //    tried too, and the shoulder slides toward whichever keeps the camera further back.
     this.up.crossVectors(this.dir, this.right).normalize();
-    let want = this.distance;
-    const len = want + 0.3;
-    let hit = this.cast(shoulderPivot, this.dir, len);
-    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      this.side.copy(shoulderPivot).addScaledVector(this.right, a * this.radius).addScaledVector(this.up, b * this.radius);
-      // offset rays start from the pivot side of any wall they would begin inside
-      const t = this.cast(this.side, this.dir, len);
-      if (t !== null && t > 0.02 && (hit === null || t < hit)) hit = t;
+    let pick = wantShoulder;
+    let pickBoom = this.boomFrom(wantShoulder);
+    if (pickBoom < this.distance - 0.2) {
+      for (const f of [0.5, 0]) {
+        const b = this.boomFrom(wantShoulder * f);
+        if (b > pickBoom + 0.25) {
+          pickBoom = b;
+          pick = wantShoulder * f;
+        }
+      }
     }
-    if (hit !== null) want = Math.max(0.3, hit - this.radius);
+    if (dt > 0 && pick !== this.currentShoulder) {
+      const rate = pick < this.currentShoulder ? 7 : 2.5;
+      this.currentShoulder += (pick - this.currentShoulder) * Math.min(1, dt * rate);
+    } else if (dt === 0) this.currentShoulder = pick;
+    const shoulderPivot = this.sp.copy(this.pivot).addScaledVector(this.right, this.currentShoulder);
+    let want = Math.abs(this.currentShoulder - pick) < 1e-3 ? pickBoom : this.boomFrom(this.currentShoulder);
     // also stay under the ceiling and above the floor
     const camY = shoulderPivot.y + this.dir.y * want;
     if (camY > this.ceiling - 0.1) want = Math.max(0.3, (this.ceiling - 0.1 - shoulderPivot.y) / Math.max(1e-3, this.dir.y));
@@ -128,6 +137,20 @@ export class ThirdPersonCamera {
 
     this.camera.position.copy(shoulderPivot).addScaledVector(this.dir, this.currentDist);
     this.camera.lookAt(shoulderPivot.x, shoulderPivot.y - 0.08, shoulderPivot.z);
+  }
+
+  /** Collision-limited boom length for a given shoulder offset (bundle of five rays). */
+  private boomFrom(shoulder: number): number {
+    const p = this.sp2.copy(this.pivot).addScaledVector(this.right, shoulder);
+    const len = this.distance + 0.3;
+    let hit = this.cast(p, this.dir, len);
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      this.side.copy(p).addScaledVector(this.right, a * this.radius).addScaledVector(this.up, b * this.radius);
+      // offset rays start from the pivot side of any wall they would begin inside
+      const t = this.cast(this.side, this.dir, len);
+      if (t !== null && t > 0.02 && (hit === null || t < hit)) hit = t;
+    }
+    return hit === null ? this.distance : Math.max(0.3, hit - this.radius);
   }
 
   /** 0 = normal framing, 1 = camera right at the character (used to fade the character). */
