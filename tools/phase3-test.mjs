@@ -188,12 +188,19 @@ try {
       window.__game.orbit(yaw, 0.12);
       window.__game.setMove(0, 1, false);
     }, [Math.atan2(d.center[0] - px, d.center[2] - pz) + Math.PI]);
-    await frames(3); // a short step: ~0.3 s at the software renderer's frame rate
-    await G(() => window.__game.setMove(0, 0, false));
-    await frames(30);
-    const st = (await G(() => window.__game.doors())).find((x) => x.id === d.id);
+    // sample the door every frame while the player steps in: the leaf must stop part-way on them
+    const trace = [];
+    for (let i = 0; i < 30; i++) {
+      if (i === 3) await G(() => window.__game.setMove(0, 0, false)); // a short step only
+      await frames(1);
+      const st = (await G(() => window.__game.doors())).find((x) => x.id === d.id);
+      const p = await player();
+      trace.push({ t: +st.t.toFixed(2), b: st.blocked, h: +Math.hypot(p.x - l.hinge[0], p.z - l.hinge[2]).toFixed(2) });
+    }
     await shot('door_blocked_by_player');
-    report('door leaf stops against a person in its sweep', st.t > 0.05 && st.t < 0.9, `t=${st.t} blocked=${st.blocked}`);
+    const stopped = trace.find((x) => x.b && x.t > 0.05 && x.t < 0.9);
+    report('door leaf stops against a person in its sweep', !!stopped,
+      stopped ? `stopped at t=${stopped.t} (player ${stopped.h} m from the hinge)` : JSON.stringify(trace.slice(0, 12)));
   }
 
   // ---------------------------------------------------------------- camera through narrow doorways
