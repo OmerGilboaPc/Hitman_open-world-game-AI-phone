@@ -194,7 +194,8 @@ try {
     if (!d) continue;
     const { n, s, c } = doorSide(d);
     console.log(`  … camera ${id} (${new Date().toISOString().slice(11, 19)})`);
-    const from = [c[0] - n[0] * s * 2.2, c[2] - n[1] * s * 2.2];
+    // 1.3 m back: the first-floor corridor is only 1.8 m wide
+    const from = [c[0] - n[0] * s * 1.3, c[2] - n[1] * s * 1.3];
     const to = [c[0] + n[0] * s * 1.8, c[2] + n[1] * s * 1.8];
     await teleport(from[0], c[1], from[1], c[0], c[2]);
     await frames(20);
@@ -207,18 +208,19 @@ try {
       sample: async () => {
         const cam = await G(() => window.__game.camera());
         const p = await player();
+        const along = (p.x - c[0]) * n[0] + (p.z - c[2]) * n[1];
+        if (Math.abs(along) > 1.0) return; // judge the passage through the doorway itself
         samples++;
         minBoom = Math.min(minBoom, cam.boom);
         if (insideSolid(cam.x, cam.y, cam.z)) inside++;
         if (cam.closeness > 0.5) faded++;
-        const along = (p.x - c[0]) * n[0] + (p.z - c[2]) * n[1];
         if (!shotTaken && Math.abs(along) < 0.35) {
           shotTaken = true;
           await shot(`doorway_${id}`);
         }
       },
     });
-    report(`camera through doorway ${id}: never inside a wall, view kept`, inside === 0 && minBoom > 0.45 && faded <= 2,
+    report(`camera through doorway ${id}: never inside a wall, view kept`, samples > 0 && inside === 0 && minBoom > 0.45 && faded <= 2,
       `min boom ${minBoom.toFixed(2)} m, in-wall ${inside}/${samples}, player faded ${faded}/${samples}`);
   }
 
