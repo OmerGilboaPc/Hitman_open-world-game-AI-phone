@@ -176,8 +176,16 @@ authored side (guest rooms inward, bar and restaurant doors into those rooms, st
 the corridor); the kitchen's café doors are double-acting (pivot on the leaf centre line, set
 into the opening by half a leaf thickness) and open away from whoever pushes. Timing: 0.85 s to
 open, 1.15 s to close (eased), 0.8 s before closing. While a leaf is off its frame it is a
-collision slab: it stops against a person instead of passing through them, the player cannot
-walk through it, and the camera treats it as a wall. The build prints a warning, and
+collision slab: it pushes a person aside or stops against them instead of passing through them,
+the player cannot walk through it, and the camera treats it as a wall.
+
+When a door opens: from the push side, anyone (the player, or an NPC routed through that door)
+within the door's radius. From the side a single leaf swings toward, the door opens early
+(radius + 0.6 m) for someone **heading into the doorway**, judged from the player's velocity
+(within ~53° of the door centre and faster than 0.3 m/s). A closed door no longer swings open
+into a person who is standing next to it or walking past it, which in a narrow corridor used to
+wedge the leaf against them. Position jumps faster than 6 m/s (teleports such as an elevator
+arrival) count as standing still. The build prints a warning, and
 `tests/level.test.ts` fails, if any leaf's sweep crosses a wall or a furniture collider.
 
 ## Ambient NPCs (Phase 3)
@@ -214,8 +222,12 @@ narrow doorways: the over-the-shoulder offset (0.42 m to the right) used to be a
 origin, which put the origin inside the door jamb, so the boom collapsed to its minimum and the
 camera sat in the wall or the head. Now the shoulder offset itself is collision-cast from the
 body centre (it shrinks in a doorway), the boom is a bundle of five rays (radius 0.16 m) so it
-cannot slip through a gap, and when the camera must come within 1 m of the character the
-character fades out instead of filling the screen.
+cannot slip through a gap, and when the over-the-shoulder boom is blocked (typically by a jamb
+as the character steps through), a half and a centred offset are tried too and the shoulder
+slides (quickly in, slowly back out) to whichever keeps the camera further back. If the camera
+must come within 1 m of the character anyway, the character fades out instead of filling the
+screen. `tools/phase3-test.mjs` walks through ten narrow doorways and checks the camera never
+enters a wall and keeps its distance.
 
 ## Asset pipeline
 

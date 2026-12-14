@@ -46,7 +46,7 @@ The Contractor — an anonymous professional in a dark suit. Third-person over-t
 | Crouch, crouch-walk | Implemented (Phase 3: grounded poses, enter/exit transitions, no standing up under low ceilings) |
 | Jump | Phase 3: a short, grounded hop (~0.45 m) over low obstacles and onto low furniture; no double jump; from a crouch the first press stands you up |
 | Camera orbit with collision | Implemented |
-| Doors | Automatic. Phase 3: hinged doors open one way, the way a real door would (guest rooms into the room, the bar's doors into the bar...), kitchen doors swing both ways; a leaf stops against whoever stands in its way and never closes on someone in the doorway; some are locked |
+| Doors | Automatic. Phase 3: hinged doors open one way, the way a real door would (guest rooms into the room, the bar's doors into the bar...), kitchen doors swing both ways. A door opens toward you only when you head into it (it does not swing into someone waiting beside it); a moving leaf pushes a person aside or stops, and never closes on someone in the doorway; some are locked |
 | Elevators | Interact to call a car and to ride between the lobby and the first floor (Milestone 2) |
 | Interact (items, NPCs) | Contextual button/key now drives elevators and locked-door feedback; items in Milestone 5 |
 | Inventory | Panel exists; empty (Milestone 5) |
