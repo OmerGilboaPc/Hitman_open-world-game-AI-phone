@@ -79,6 +79,23 @@ describe('single-swing doors', () => {
     for (let t = 0; t < 2; t += 1 / 60) push.doors.update(1 / 60, [at(-1.2, 0, 0, 0)]);
     expect(push.doors.doors.get('d')!.t).toBe(1);
   });
+  it('holds back someone stepping into the part of the sweep the leaf has yet to cover', () => {
+    const { doors } = world();
+    // pushed open from the far side, then sampled mid-swing
+    for (let t = 0; t < 0.2; t += 1 / 60) doors.update(1 / 60, [{ x: -1.3, y: 0, z: 0, r: 0.3 }]);
+    const d = doors.doors.get('d')!;
+    expect(d.t).toBeGreaterThan(0.05);
+    expect(d.t).toBeLessThan(0.5);
+    const at = (k: number) => ({ x: 0.13 + 0.707 * k, y: 0, z: -0.5 + 0.707 * k }); // 45 degrees, k m from the hinge
+    const inward = at(0.9);
+    expect(doors.keepClear(at(1.1).x, at(1.1).z, inward, 0.3, 1 / 60)).toBe(true);
+    expect(inward.x).toBeCloseTo(at(1.1).x, 6);
+    const outward = at(1.1);
+    expect(doors.keepClear(at(0.9).x, at(0.9).z, outward, 0.3, 1 / 60)).toBe(false);
+    // once the leaf has swung past (fully open), nobody is held
+    for (let t = 0; t < 2; t += 1 / 60) doors.update(1 / 60, [{ x: -1.3, y: 0, z: 0, r: 0.3 }]);
+    expect(doors.keepClear(at(1.1).x, at(1.1).z, at(0.9), 0.3, 1 / 60)).toBe(false);
+  });
   it('frees the doorway while open and closes (blocking it again) once everyone has left', () => {
     const { doors, collision } = world();
     run(doors, new THREE.Vector3(-1.3, 0, 0), 2);

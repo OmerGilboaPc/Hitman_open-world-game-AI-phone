@@ -185,7 +185,12 @@ within the door's radius. From the side a single leaf swings toward, the door op
 (`Player.intent`, so it also opens for someone pushing against it) or, when standing still,
 their facing must be within 60° of the door centre. A closed door no longer swings open into a
 person walking past it or waiting beside it with their back to it, which in a narrow corridor
-used to wedge the leaf against them (and trap the camera). The build prints a warning, and
+used to wedge the leaf against them (and trap the camera). And as a real person waits for a
+door they have pulled, the player cannot step closer to the hinge inside the part of a leaf's
+sweep it has yet to cover (`DoorSystem.keepClear`, a pause of at most one opening time); if the
+leaf has stopped against them they step back from it at 1 m/s. Before this, a 1.2 m leaf
+opening into the 1.8 m staff corridor shoved a player who was heading into it sideways past the
+jamb. The build prints a warning, and
 `tests/level.test.ts` fails, if any leaf's sweep crosses a wall or a furniture collider.
 
 ## Ambient NPCs (Phase 3)

@@ -385,6 +385,55 @@ export class DoorSystem {
     }
   }
 
+  /**
+   * Someone heading into a door that is still swinging open toward them waits for the leaf:
+   * while a leaf has yet to sweep past a person, they cannot step closer to its hinge inside
+   * that sweep (they pause at its edge for at most one opening time, instead of being shoved
+   * sideways by the leaf), and if the leaf has stopped against them they step back from the
+   * hinge (1 m/s) until it can pass. Returns true if the step was changed.
+   */
+  keepClear(prevX: number, prevZ: number, p: { x: number; y: number; z: number }, r: number, dt: number): boolean {
+    for (const d of this.doors.values()) {
+      if (d.def.kind !== 'swing' || d.target !== 1 || d.t >= 1) continue;
+      for (const l of d.leaves) {
+        const h = l.def.hinge;
+        if (!h || l.def.open === undefined || Math.abs(p.y - h[1]) > 1.6) continue;
+        // clear of the leaf's tip by more than the margin at which a leaf stops on a person
+        const R = (l.def.width ?? 1) + r + (l.def.thick ?? 0.05) / 2 + 0.05;
+        let dx = p.x - h[0];
+        let dz = p.z - h[2];
+        let dist = Math.hypot(dx, dz);
+        if (dist >= R || dist < 0.05) continue;
+        // the person's angle from the closed leaf, in the same sense as leafAngle
+        const [ex, ez] = leafDir(l.def, d.def.center);
+        const phi = Math.atan2((dx * ez - dz * ex) / dist, (dx * ex + dz * ez) / dist);
+        const cur = leafAngle(l.def, d.sign, d.t);
+        const end = leafAngle(l.def, d.sign, 1);
+        const m = Math.asin(Math.min(1, (r + 0.05) / dist));
+        // still ahead of the leaf (between its current angle and where it stops)?
+        const ahead = end > cur ? phi > cur - m && phi < end + m : phi < cur + m && phi > end - m;
+        if (!ahead) continue;
+        let changed = false;
+        if (dist < Math.hypot(prevX - h[0], prevZ - h[2]) - 1e-4) {
+          p.x = prevX;
+          p.z = prevZ;
+          dx = p.x - h[0];
+          dz = p.z - h[2];
+          dist = Math.max(0.05, Math.hypot(dx, dz));
+          changed = true;
+        }
+        if (d.blocked && dist < R) {
+          const nd = Math.min(R, dist + dt * 1.0);
+          p.x = h[0] + (dx / dist) * nd;
+          p.z = h[2] + (dz / dist) * nd;
+          changed = true;
+        }
+        if (changed) return true;
+      }
+    }
+    return false;
+  }
+
   private overlapsCollider(index: number, p: Opener, r: number): boolean {
     const b = this.collision.boxes[index];
     if (!b) return false;

@@ -127,6 +127,7 @@ export class Game {
       this.scene.add(character.root);
       this.player = new Player(character, this.hotel.collision);
       this.player.ceilingAt = (p) => this.hotel.ceilingAt(p);
+      this.player.holdStep = (px, pz, p, r, dt) => this.hotel.doors.keepClear(px, pz, p, r, dt);
       this.player.onEvent = (e, k) => this.audio.playerEvent(e, k, this.surfaceAt(this.player.position));
       this.hotel.doors.onEvent = (d, e) => this.audio.doorEvent(e, d.def.center, !!d.def.glass);
       this.actors.push({ character, id: 'agent', blob: this.makeBlob(character.root), zone: null });

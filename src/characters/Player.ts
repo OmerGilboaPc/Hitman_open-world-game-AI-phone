@@ -49,6 +49,8 @@ export class Player {
   lastImpact = 0;
   /** Lowest ceiling above a point (absolute height); supplied by the level. */
   ceilingAt: (p: THREE.Vector3) => number = () => Infinity;
+  /** Lets the level hold a step back (a door still swinging open toward the player). */
+  holdStep: (prevX: number, prevZ: number, p: THREE.Vector3, r: number, dt: number) => boolean = () => false;
   /** Events for audio: footstep (left/right), jump, land. */
   onEvent: (e: 'jump' | 'land' | 'step', strength: number) => void = () => undefined;
 
@@ -189,7 +191,10 @@ export class Player {
     this.collision.resolveCylinder(this.position, RADIUS, h, stepAllow);
 
     if (this.air === 'air') this.airborne(dt);
-    else this.grounding(dt);
+    else {
+      if (this.holdStep(this.prev.x, this.prev.z, this.position, RADIUS, dt)) this.collision.resolveCylinder(this.position, RADIUS, h, stepAllow);
+      this.grounding(dt);
+    }
 
     const actual = this.position.clone().sub(this.prev).setY(0).length() / Math.max(dt, 1e-4);
     if (this.air !== 'air') {
