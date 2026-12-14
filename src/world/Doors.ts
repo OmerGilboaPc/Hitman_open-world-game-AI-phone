@@ -81,6 +81,10 @@ export interface Opener {
   r: number;
   /** if set, this person only opens that door (NPCs on a route through it) */
   only?: string | null;
+  /** horizontal velocity (m/s), when known: a closed door does not swing open toward someone
+   *  who is standing or walking past on its swing side, only toward someone heading into it */
+  vx?: number;
+  vz?: number;
 }
 
 export type DoorEvent = 'open' | 'close' | 'latch';
@@ -294,8 +298,15 @@ export class DoorSystem {
           const dist = Math.hypot(o.x - c[0], o.z - c[2]);
           // people on the side the door swings toward are met a little earlier, so the leaf is
           // already out of their way when they arrive
-          const reach = def.swing === 'single' && this.sideOf(d, o.x, o.z) > 0 ? def.radius + 0.6 : def.radius;
-          if (dist < reach && dist < nearD) {
+          const swingSide = def.swing === 'single' && this.sideOf(d, o.x, o.z) > 0;
+          const reach = swingSide ? def.radius + 0.6 : def.radius;
+          if (dist >= reach || dist >= nearD) continue;
+          if (swingSide && d.target === 0 && d.t <= 0.05 && o.vx !== undefined && o.vz !== undefined) {
+            const sp = Math.hypot(o.vx, o.vz);
+            const toward = sp > 0.3 && dist > 1e-3 ? (o.vx * (c[0] - o.x) + o.vz * (c[2] - o.z)) / (sp * dist) : -1;
+            if (toward < 0.6) continue;
+          }
+          {
             near = o;
             nearD = dist;
           }

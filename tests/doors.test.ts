@@ -57,6 +57,23 @@ describe('single-swing doors', () => {
     collision.resolveCylinder(p, 0.3, 1.8, 0.35);
     expect(p.z).toBeLessThan(-0.8);
   });
+  it('does not swing open into someone standing or walking past on its swing side', () => {
+    const at = (x: number, z: number, vx: number, vz: number) => ({ x, y: 0, z, r: 0.3, vx, vz });
+    const still = world();
+    for (let t = 0; t < 2; t += 1 / 60) still.doors.update(1 / 60, [at(1.2, 0, 0, 0)]);
+    expect(still.doors.doors.get('d')!.t).toBe(0);
+    const passing = world();
+    for (let t = 0; t < 2; t += 1 / 60) passing.doors.update(1 / 60, [at(1.2, 0, 0, 1.4)]);
+    expect(passing.doors.doors.get('d')!.t).toBe(0);
+    // heading into the doorway: the door opens (early, so the leaf is out of the way in time)
+    const heading = world();
+    for (let t = 0; t < 2; t += 1 / 60) heading.doors.update(1 / 60, [at(2.2, 0, -1.4, 0)]);
+    expect(heading.doors.doors.get('d')!.t).toBe(1);
+    // from the push side it opens for anyone close by, as before
+    const push = world();
+    for (let t = 0; t < 2; t += 1 / 60) push.doors.update(1 / 60, [at(-1.2, 0, 0, 0)]);
+    expect(push.doors.doors.get('d')!.t).toBe(1);
+  });
   it('frees the doorway while open and closes (blocking it again) once everyone has left', () => {
     const { doors, collision } = world();
     run(doors, new THREE.Vector3(-1.3, 0, 0), 2);

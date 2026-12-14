@@ -74,6 +74,7 @@ export class Game {
   private npcs: AmbientNpc[] = [];
   private openers: Opener[] = [];
   private openerPool: Opener[] = [];
+  private openerDt = 0;
   private hiddenTick = 0;
   private audio = new AudioSystem();
 
@@ -430,6 +431,7 @@ export class Game {
       // world systems keep running while paused so doors do not freeze half-open
       if (this.state !== 'pause') {
         this.updateNpcs(dt, p);
+        this.openerDt = dt;
         this.hotel.doors.update(dt, this.collectOpeners(p));
         this.hotel.elevators.update(dt, p);
       }
@@ -499,6 +501,10 @@ export class Game {
     list.length = 0;
     const take = (i: number) => (this.openerPool[i] ??= { x: 0, y: 0, z: 0, r: 0.3 });
     const me = take(0);
+    // velocity from the last frame's position (a teleport gives one meaningless sample)
+    const dt = this.openerDt;
+    me.vx = dt > 0 ? (p.x - me.x) / dt : 0;
+    me.vz = dt > 0 ? (p.z - me.z) / dt : 0;
     me.x = p.x;
     me.y = p.y;
     me.z = p.z;

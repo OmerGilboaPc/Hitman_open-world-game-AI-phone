@@ -1,0 +1,60 @@
+{
+  "results": [
+    {
+      "name": "all zones stream in",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "camera through doorway r101: never inside a wall, view kept",
+      "ok": false,
+      "detail": "min boom 0.32 m, in-wall 0/3, player faded 1/3"
+    },
+    {
+      "name": "camera through doorway r102: never inside a wall, view kept",
+      "ok": true,
+      "detail": "min boom 0.72 m, in-wall 0/3, player faded 0/3"
+    },
+    {
+      "name": "camera through doorway r103: never inside a wall, view kept",
+      "ok": true,
+      "detail": "min boom 0.72 m, in-wall 0/3, player faded 0/3"
+    },
+    {
+      "name": "camera through doorway hk: never inside a wall, view kept",
+      "ok": true,
+      "detail": "min boom 0.72 m, in-wall 0/3, player faded 0/3"
+    },
+    {
+      "name": "camera through doorway stair_1: never inside a wall, view kept",
+      "ok": true,
+      "detail": "min boom 0.67 m, in-wall 0/3, player faded 1/3"
+    },
+    {
+      "name": "camera through doorway office: never inside a wall, view kept",
+      "ok": true,
+      "detail": "min boom 0.72 m, in-wall 0/3, player faded 0/3"
+    },
+    {
+      "name": "camera through doorway security: never inside a wall, view kept",
+      "ok": true,
+      "detail": "min boom 0.85 m, in-wall 0/3, player faded 0/3"
+    },
+    {
+      "name": "camera through doorway stair_g: never inside a wall, view kept",
+      "ok": false,
+      "detail": "min boom 0.30 m, in-wall 0/3, player faded 1/3"
+    },
+    {
+      "name": "camera through doorway staff: never inside a wall, view kept",
+      "ok": true,
+      "detail": "min boom 3.10 m, in-wall 0/3, player faded 0/3"
+    },
+    {
+      "name": "camera through doorway reception: never inside a wall, view kept",
+      "ok": true,
+      "detail": "min boom 3.10 m, in-wall 0/3, player faded 0/3"
+    }
+  ],
+  "logs": []
+}
