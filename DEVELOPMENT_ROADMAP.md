@@ -43,10 +43,12 @@ Not new systems: make the existing hotel feel right before AI and stealth are bu
 - [x] Jump: gravity, takeoff / air / fall / land animation, landing on floors, stairs and low
       furniture, head bumps, no double jump, Space and a touch Jump button
 - [x] Doors: leaves hinge on their real pivot and swing 90° the architecturally correct way
-      (single), kitchen doors stay double-acting; leaves are physical while moving and stop
-      against people; a build-time and a unit-test sweep check against walls and furniture
+      (single), kitchen doors stay double-acting; leaves are physical while moving and push
+      aside or stop against people; a closed door only swings toward someone heading into it;
+      a build-time and a unit-test sweep check against walls and furniture
 - [x] Camera: fixed "walking blind" in narrow doorways (shoulder offset was cast from inside the
-      jamb); ray-bundle boom, door leaves occlude
+      jamb); ray-bundle boom, door leaves occlude, the boom centres behind the character when a
+      jamb blocks the shoulder view
 - [x] Set dressing in every area (CC0 Poly Haven), 1930s replacements for anachronisms,
       corridor sconces
 - [x] 48 ambient NPCs (was 26) with lightweight behaviours: routes, door use, idle variety,
