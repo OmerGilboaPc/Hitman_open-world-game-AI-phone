@@ -155,7 +155,7 @@ All checks ran in headless Chromium on a software rasteriser (SwiftShader), plus
 |---|---|---|
 | Unit tests | `npm test` | **56/56 pass**, including: door hinge and swing side, leaf vs person, waiting for a pulled door, door-opening intent, collider switching, double-acting doors, and level manifest checks (leaf sweeps clear of walls and furniture, NPC routes on walkable floor and clear of colliders and standing NPCs, standing NPCs not inside furniture) |
 | Typecheck + production build | `BASE_PATH=/Hitman_open-world-game-AI-phone/ npm run build` | builds (JS 922 KB, 275 KB gzipped) |
-| M2 hotel regression, production build | `tools/hotel-test.mjs` against `vite preview` under the Pages sub-path | **31/31 pass**: 11/11 zones in 74.2 s, 48/48 NPCs, 15/15 unlocked doors walkable both ways, 8/8 locked doors block and show their prompt, service stair up and down, elevator call, ride and walk-out, Mobile profile, touch zones unobstructed |
+| M2 hotel regression, production build | `tools/hotel-test.mjs` against `vite preview` under the Pages sub-path | **31/31 pass**: 11/11 zones in 74.2 s, 48/48 NPCs, 15/15 unlocked doors walkable both ways, 7/7 locked doors block and show their prompt, service stair up and down, elevator call, ride and walk-out, Mobile profile, touch zones unobstructed |
 | Phase 3 checks | `tools/phase3-test.mjs` (dev server) | **36/36 pass**: jump (takes off, lands at y 0.000, apex 0.345 m, a second press mid-air ignored), crouch grounded (soles 8 mm below the floor; crouch-walk worst 2.4 cm), jump while crouched stands up, all 15 hinged doors open their authored way and are walkable both ways, a door stays shut for someone standing in its sweep with their back to it, a leaf never passes through a person (stopped at t=0.29 while the player stepped back), camera through 10 narrow doorways (never inside a wall, never faded, nearest 0.72 m in the 1.8 m corridors, 3.10 m elsewhere), 48/48 NPCs and 12/12 walkers moving, audio context running with 12 effects and 6 beds synthesised; no console errors |
 | M1 regression + iPhone emulation | `npm run shots` against the production build | **pass**: W 1.03 m walk, Shift+W 2.97 m run, C → crouch, Esc pause and resume; emulated iPhone 14 Pro: the joystick moved the player 3.13 m while a second finger turned the camera (yaw 3.14 → 2.54); Jump button above Run, clear of the other controls (`docs/screenshots/p3/m1-regression/mobile_hud.jpg`) |
 
@@ -210,9 +210,10 @@ that the Mobile profile stays above 30, but that is not measured. If it does not
   standing people, but two walkers can meet head-on in rare cases (crowd steering is
   Milestone 3).
 - **Seated NPCs** are placed by hand. Small chair offsets can show at some angles.
-- **Pull-side doors.** A person standing inside a leaf's sweep who then heads into the door
-  is pushed aside by the leaf (it never passes through them). The player waits only if they
-  come from outside the sweep.
+- **Pull-side doors.** Someone standing inside a leaf's sweep who then heads into the door is
+  met by the leaf. It stops on them and they step back at 1 m/s, or, if they are mid-stride,
+  it nudges them aside. It never passes through them. From outside the sweep, the player
+  simply waits for the door.
 - **Corridor camera.** The first-floor corridor is 1.8 m wide, so walking into a guest room
   the camera sits 0.7 m behind the player instead of 3.1 m. This is a clear view, not a
   blind one, but it is close.
