@@ -188,7 +188,7 @@ try {
       window.__game.orbit(yaw, 0.12);
       window.__game.setMove(0, 1, false);
     }, [Math.atan2(d.center[0] - px, d.center[2] - pz) + Math.PI]);
-    await frames(8);
+    await frames(3); // a short step: ~0.3 s at the software renderer's frame rate
     await G(() => window.__game.setMove(0, 0, false));
     await frames(30);
     const st = (await G(() => window.__game.doors())).find((x) => x.id === d.id);
