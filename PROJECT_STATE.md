@@ -156,8 +156,17 @@ All checks ran in headless Chromium on a software rasteriser (SwiftShader), plus
 | Unit tests | `npm test` | **56/56 pass**, including: door hinge and swing side, leaf vs person, waiting for a pulled door, door-opening intent, collider switching, double-acting doors, and level manifest checks (leaf sweeps clear of walls and furniture, NPC routes on walkable floor and clear of colliders and standing NPCs, standing NPCs not inside furniture) |
 | Typecheck + production build | `BASE_PATH=/Hitman_open-world-game-AI-phone/ npm run build` | builds (JS 922 KB, 275 KB gzipped) |
 | M2 hotel regression, production build | `tools/hotel-test.mjs` against `vite preview` under the Pages sub-path | **31/31 pass**: 11/11 zones in 74.2 s, 48/48 NPCs, 15/15 unlocked doors walkable both ways, 8/8 locked doors block and show their prompt, service stair up and down, elevator call, ride and walk-out, Mobile profile, touch zones unobstructed |
-| Phase 3 checks | `tools/phase3-test.mjs` (dev server) | PENDING_P3 |
-| M1 regression + iPhone emulation | `npm run shots` against the production build | PENDING_SHOTS |
+| Phase 3 checks | `tools/phase3-test.mjs` (dev server) | **36/36 pass**: jump (takes off, lands at y 0.000, apex 0.345 m, a second press mid-air ignored), crouch grounded (soles 8 mm below the floor; crouch-walk worst 2.4 cm), jump while crouched stands up, all 15 hinged doors open their authored way and are walkable both ways, a door stays shut for someone standing in its sweep with their back to it, a leaf never passes through a person (stopped at t=0.29 while the player stepped back), camera through 10 narrow doorways (never inside a wall, never faded, nearest 0.72 m in the 1.8 m corridors, 3.10 m elsewhere), 48/48 NPCs and 12/12 walkers moving, audio context running with 12 effects and 6 beds synthesised; no console errors |
+| M1 regression + iPhone emulation | `npm run shots` against the production build | **pass**: W 1.03 m walk, Shift+W 2.97 m run, C → crouch, Esc pause and resume; emulated iPhone 14 Pro: the joystick moved the player 3.13 m while a second finger turned the camera (yaw 3.14 → 2.54); Jump button above Run, clear of the other controls (`docs/screenshots/p3/m1-regression/mobile_hud.jpg`) |
+
+## Screenshots
+
+- [`docs/screenshots/p3/`](docs/screenshots/p3/): jump, crouch from four angles, crouch-walk, door leaf
+  against the player, the camera in 10 narrow doorways
+- [`docs/screenshots/p3/hotel/`](docs/screenshots/p3/hotel/): gameplay and still views of every area
+  with the new props and NPCs, navigation, Mobile HUD
+- [`docs/screenshots/p3/m1-regression/`](docs/screenshots/p3/m1-regression/): the M1 lobby views,
+  walk, run, crouch-walk, pause menu, the touch HUD
 
 ## Performance
 
@@ -166,7 +175,7 @@ screenshots is the software rasteriser (~10 fps) and means nothing for your iPho
 check with `?stats` (it shows FPS, draw calls and triangles).
 
 Measured in the test (draw calls / rendered triangles per view; full list in
-`docs/screenshots/p3/hotel/view-stats.txt`):
+[`docs/screenshots/p3/hotel/view-stats.txt`](docs/screenshots/p3/hotel/view-stats.txt)):
 
 | View | High, 1280×720 (M2 → Phase 3) |
 |---|---|

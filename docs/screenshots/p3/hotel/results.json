@@ -1,0 +1,157 @@
+[
+ {
+  "name": "all zones stream in",
+  "ok": true,
+  "detail": "11 zones in 74.2 s (bar, elevators, housekeeping, kitchen, lobby, restaurant, room101, room102, service, suite, upper)"
+ },
+ {
+  "name": "NPCs spawned",
+  "ok": true,
+  "detail": "48/48"
+ },
+ {
+  "name": "door staff walkable both ways",
+  "ok": true,
+  "detail": "service->lobby | lobby->service"
+ },
+ {
+  "name": "door reception walkable both ways",
+  "ok": true,
+  "detail": "service->lobby | lobby->service"
+ },
+ {
+  "name": "door mezz walkable both ways",
+  "ok": true,
+  "detail": "upper->lobby | lobby->upper"
+ },
+ {
+  "name": "door bar walkable both ways",
+  "ok": true,
+  "detail": "bar->lobby | lobby->bar"
+ },
+ {
+  "name": "door orangery walkable both ways",
+  "ok": true,
+  "detail": "lobby->restaurant | restaurant->lobby"
+ },
+ {
+  "name": "door kitchen walkable both ways",
+  "ok": true,
+  "detail": "kitchen->restaurant | restaurant->kitchen"
+ },
+ {
+  "name": "door office walkable both ways",
+  "ok": true,
+  "detail": "service->service | service->service"
+ },
+ {
+  "name": "door security walkable both ways",
+  "ok": true,
+  "detail": "service->service | service->service"
+ },
+ {
+  "name": "door stair_g walkable both ways",
+  "ok": true,
+  "detail": "service->service | service->service"
+ },
+ {
+  "name": "door kitchen_w walkable both ways",
+  "ok": true,
+  "detail": "service->kitchen | kitchen->service"
+ },
+ {
+  "name": "locked door store blocks + shows prompt",
+  "ok": true,
+  "detail": "prompt=Store"
+ },
+ {
+  "name": "locked door coldroom blocks + shows prompt",
+  "ok": true,
+  "detail": "prompt=Cold room"
+ },
+ {
+  "name": "door r101 walkable both ways",
+  "ok": true,
+  "detail": "room101->upper | upper->room101"
+ },
+ {
+  "name": "door r102 walkable both ways",
+  "ok": true,
+  "detail": "room102->upper | upper->room102"
+ },
+ {
+  "name": "door r103 walkable both ways",
+  "ok": true,
+  "detail": "suite->upper | upper->suite"
+ },
+ {
+  "name": "locked door r104 blocks + shows prompt",
+  "ok": true,
+  "detail": "prompt=Room 104"
+ },
+ {
+  "name": "locked door r105 blocks + shows prompt",
+  "ok": true,
+  "detail": "prompt=Room 105"
+ },
+ {
+  "name": "door hk walkable both ways",
+  "ok": true,
+  "detail": "housekeeping->upper | upper->housekeeping"
+ },
+ {
+  "name": "door stair_1 walkable both ways",
+  "ok": true,
+  "detail": "service->upper | upper->service"
+ },
+ {
+  "name": "locked door r101_bath blocks + shows prompt",
+  "ok": true,
+  "detail": "prompt=Bathroom"
+ },
+ {
+  "name": "locked door r102_bath blocks + shows prompt",
+  "ok": true,
+  "detail": "prompt=Bathroom"
+ },
+ {
+  "name": "locked door suite_bath blocks + shows prompt",
+  "ok": true,
+  "detail": "prompt=Bathroom"
+ },
+ {
+  "name": "service stair: ground floor -> first floor",
+  "ok": true,
+  "detail": "ended at y=4.00 zone=upper"
+ },
+ {
+  "name": "service stair: first floor -> ground floor",
+  "ok": true,
+  "detail": "ended at y=0.01"
+ },
+ {
+  "name": "elevator: call opens the landing doors",
+  "ok": true,
+  "detail": "prompt \"Call elevator\""
+ },
+ {
+  "name": "elevator: ride lobby -> first floor",
+  "ok": true,
+  "detail": "prompt \"Go to First floor\", player y=4.00"
+ },
+ {
+  "name": "elevator: walk out on the first floor",
+  "ok": true,
+  "detail": "zone=upper at (18.11, 4.00, 5.00)"
+ },
+ {
+  "name": "mobile profile: all zones load",
+  "ok": true,
+  "detail": "profile=mobile actors=49"
+ },
+ {
+  "name": "mobile: touch zones receive touches",
+  "ok": true,
+  "detail": "left=touch-zone touch-left right=touch-zone touch-right"
+ }
+]
