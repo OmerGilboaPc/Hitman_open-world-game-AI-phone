@@ -171,7 +171,7 @@ try {
       `t=${st.t} sign=${st.sign}${ok1 ? '' : ' stuck going in'}${ok2 ? '' : ' stuck coming back'}`);
   }
   // a leaf meets someone standing in its sweep: it stops instead of passing through them
-  if (want('doors')) {
+  if (want('doors') || want('block')) {
     const d = hinged.find((x) => x.id === 'r102');
     const l = d.leaves[0];
     const a = l.open * 0.55;
@@ -180,7 +180,17 @@ try {
     const px = l.hinge[0] + tx * l.width * 0.7;
     const pz = l.hinge[2] + tz * l.width * 0.7;
     await teleport(px, d.center[1], pz, d.center[0], d.center[2]);
-    await frames(40);
+    await frames(20);
+    const idle = (await G(() => window.__game.doors())).find((x) => x.id === d.id);
+    report('door does not swing open into someone standing in its sweep', idle.t === 0, `t=${idle.t}`);
+    // now step toward the doorway: the door opens, and its leaf meets the player and stops
+    await G(([yaw]) => {
+      window.__game.orbit(yaw, 0.12);
+      window.__game.setMove(0, 1, false);
+    }, [Math.atan2(d.center[0] - px, d.center[2] - pz) + Math.PI]);
+    await frames(8);
+    await G(() => window.__game.setMove(0, 0, false));
+    await frames(30);
     const st = (await G(() => window.__game.doors())).find((x) => x.id === d.id);
     await shot('door_blocked_by_player');
     report('door leaf stops against a person in its sweep', st.t > 0.05 && st.t < 0.9, `t=${st.t} blocked=${st.blocked}`);
