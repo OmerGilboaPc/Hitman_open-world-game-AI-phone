@@ -81,8 +81,8 @@ export interface Opener {
   r: number;
   /** if set, this person only opens that door (NPCs on a route through it) */
   only?: string | null;
-  /** horizontal velocity (m/s), when known: a closed door does not swing open toward someone
-   *  who is standing or walking past on its swing side, only toward someone heading into it */
+  /** horizontal movement intent (m/s), when known: a closed door does not swing open toward
+   *  someone standing or walking past on its swing side, only toward someone heading into it */
   vx?: number;
   vz?: number;
 }
@@ -304,7 +304,7 @@ export class DoorSystem {
           if (swingSide && d.target === 0 && d.t <= 0.05 && o.vx !== undefined && o.vz !== undefined) {
             const sp = Math.hypot(o.vx, o.vz);
             const toward = sp > 0.3 && dist > 1e-3 ? (o.vx * (c[0] - o.x) + o.vz * (c[2] - o.z)) / (sp * dist) : -1;
-            if (toward < 0.6) continue;
+            if (toward < 0.5) continue;
           }
           {
             near = o;

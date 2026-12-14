@@ -74,7 +74,6 @@ export class Game {
   private npcs: AmbientNpc[] = [];
   private openers: Opener[] = [];
   private openerPool: Opener[] = [];
-  private openerDt = 0;
   private hiddenTick = 0;
   private audio = new AudioSystem();
 
@@ -431,7 +430,6 @@ export class Game {
       // world systems keep running while paused so doors do not freeze half-open
       if (this.state !== 'pause') {
         this.updateNpcs(dt, p);
-        this.openerDt = dt;
         this.hotel.doors.update(dt, this.collectOpeners(p));
         this.hotel.elevators.update(dt, p);
       }
@@ -501,14 +499,11 @@ export class Game {
     list.length = 0;
     const take = (i: number) => (this.openerPool[i] ??= { x: 0, y: 0, z: 0, r: 0.3 });
     const me = take(0);
-    // velocity from the last frame's position; a jump in position faster than anyone can run
-    // (a teleport: elevator arrival, respawn) counts as standing still, not as a dash at a door
-    const dt = this.openerDt;
-    const vx = dt > 0 ? (p.x - me.x) / dt : 0;
-    const vz = dt > 0 ? (p.z - me.z) / dt : 0;
-    const fast = Math.hypot(vx, vz) > 6;
-    me.vx = fast ? 0 : vx;
-    me.vz = fast ? 0 : vz;
+    // where the player is trying to go (movement input), so a door also opens for someone
+    // pushing against it, and a teleport (elevator arrival) never reads as a dash at a door
+    const intent = this.player?.intent;
+    me.vx = intent ? intent.x : 0;
+    me.vz = intent ? intent.z : 0;
     me.x = p.x;
     me.y = p.y;
     me.z = p.z;

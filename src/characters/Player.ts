@@ -35,6 +35,8 @@ const TERMINAL = 18;
  */
 export class Player {
   readonly position = new THREE.Vector3();
+  /** Where the player is trying to go (input direction x target speed), even if blocked. */
+  readonly intent = new THREE.Vector3();
   yaw = 0;
   stance: Stance = 'stand';
   /** Horizontal speed (m/s). */
@@ -146,6 +148,7 @@ export class Player {
     // crouching down / standing up and the take-off crouch slow you briefly
     if (this.stanceT < 0.3) targetSpeed *= 0.6;
     if (this.air === 'takeoff') targetSpeed = this.speed;
+    this.intent.copy(this.moveDir).multiplyScalar(mag > 0.08 ? targetSpeed : 0);
 
     if (mag > 0.08) {
       const want = Math.atan2(this.moveDir.x, this.moveDir.z);
