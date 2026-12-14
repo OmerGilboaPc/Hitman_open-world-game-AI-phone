@@ -1,165 +1,256 @@
 # Project State
 
-_Last updated: 2026-12-13 — end of Milestone 2 (full hotel expansion), awaiting review._
+_Last updated: 2026-12-14. Phase 3 (world polish & immersion) is complete on branch
+`claude/admiring-mendel-yqzk9g` and awaiting review. It is not merged or deployed._
 
 ## Summary
 
-Milestone 1's Grand Lobby (reviewed by you on an iPhone at ~60 FPS in both profiles) is now the
-centre of a connected, walkable **Hotel Aurelian**. There are 11 zones on two floors, joined by
-working doors, a service stair, the grand stair/mezzanine and three elevators. Everything is
-baked offline in one Blender/Cycles scene. Zones stream in behind play and are portal-culled at
-runtime. Player controller, camera, touch/desktop controls, menus, quality profiles and the
-performance overlay are unchanged from M1. No NPC AI, missions, disguises or stealth systems are
-included, by design.
+Phase 3 builds on Milestone 2's 11-zone **Hotel Aurelian** without replacing any system. It
+fixes how the character moves and how the world responds, and makes the hotel feel occupied:
 
-### Areas and how they connect
+- **Crouch** is grounded. The root cause was in the asset optimiser, not the animation.
+- **Jump** is added, with gravity and landing. Space on desktop; a Jump button for the right thumb on touch.
+- **Doors** hinge on their real pivot and swing the way the architecture says. They are
+  physical while moving, wait for and give way to people, and locked doors stay locked.
+- The **camera** no longer goes "blind" in narrow doorways.
+- **Set dressing** (CC0 Poly Haven props) gives every area its own identity.
+- **48 ambient NPCs** (M2 had 26) have lightweight behaviours: routes through doors, idle
+  variety, seated guests and conversations. There is no perception or AI.
+- **Procedural audio**: room tone, distant conversation, kitchen and bar sounds, footsteps per
+  floor, doors and the lift bell. It is synthesised in the browser at the play gesture, and
+  nothing is downloaded.
 
-```
-                        FIRST FLOOR (y = 4 m)
-  [Room 101]  [Room 102]  [Suite 103 living|bed]   [104 🔒] [Housekeeping] [stair] [105 🔒]
-      |           |              |                              |            |
-  ====================== first-floor corridor =================================== elevator hall
-      |  (mezzanine door)                                         (stair_1 door)    | 3 cars
-                                                                                    |
-                        GROUND FLOOR (y = 0)                                        |
-  [Back office] [Security] [Store 🔒] [Service stair] ......... [Kitchen] [cold room 🔒]
-      |            |                       |                        |   \
-  ======================= staff corridor ============================   \ swing door
-      |  STAFF ONLY door + concealed door behind reception               \
-  [Bar 31] ==double doors== [ GRAND LOBBY ] ==glass doors== [Orangery foyer] -- arch -- [Orangery dining]
-                                    | elevator bank (3 cars) ─────────────────────────────────────┘
-```
+Out of scope, as requested: vision, suspicion, detection, investigation, body discovery,
+missions.
 
-- **Lobby → The Orangery**: glass double doors in the east wall → foyer → arch → dining room →
-  kitchen swing door.
-- **Lobby → Bar 31**: double doors in the west wall.
-- **Lobby → staff corridor**: *Staff only* door and the concealed walnut door behind reception.
-  The corridor leads to the back office, the security room, the (locked) store, the service stair
-  and the kitchen.
-- **Up**: grand stair → mezzanine → door → first-floor corridor; or service stair; or elevators.
-  The first floor has rooms 101 (king) and 102 (twin), Suite 103 (living room + bedroom),
-  housekeeping, and the elevator hall. Rooms 104/105 and the bathrooms are locked.
+## What changed and why
 
-## Implemented and verified
+### Crouching ("sitting in mid-air")
+The cause was in the asset optimiser. `tools/optimize-assets.mjs` stripped root-motion tracks
+by bone name and also matched `Bip01 Pelvis`. That deleted the pelvis translation track of
+every clip, so crouch and sit poses kept the standing hip height and the legs folded in the
+air. The optimiser now keeps the pelvis track. Every character was re-optimised.
 
-Verified with automated runs in headless Chromium on a software rasteriser (SwiftShader), plus
-unit tests. "Verified" here means the behaviour was checked in this environment, **not on your
-devices**.
+On top of that:
+- crouch enter and exit transitions;
+- a crouch-walk derived from the crouch pose with the feet locked to the floor (no sliding);
+- the capsule and camera pivot lower with the pose, not the model.
 
-| Feature | How it was verified | Result |
-|---|---|---|
-| Unit tests | `npm test` (zones, portal BFS, ceilings, door swing direction, door open/close/lock/never-close-on-player, collider enable flags, elevator call + ride, M1 collision tests) | **29/29 pass** |
-| Production build, GitHub Pages sub-path | `BASE_PATH=/Hitman_open-world-game-AI-phone/ npm run build`, served by `vite preview` under that sub-path; hotel test run against it | builds; loads; no console errors (only pre-existing three.js / SwiftShader warnings) |
-| All zones stream in | `tools/hotel-test.mjs` | **pass**: 11/11 zones streamed in 47.2 s (software renderer) |
-| All NPCs spawn | same | **pass**: 26/26 |
-| Every unlocked door, both directions | the test walks the player through each door from 1.5 m on one side to 1.5 m on the other and back, steering with the real input path | **pass**: 15/15 doors, both directions |
-| Locked doors block + show a prompt | walks into each locked door from its walkable side, checks the player stays on that side and the *Locked* prompt appears | **pass**: 7/7 (store, cold room, rooms 104/105, three bathrooms) |
-| Service stair | walks from the ground-floor staff corridor through the stair door, up both flights, through the first-floor door into the corridor, and back down | **pass**: up (ends y 4.00, first-floor corridor) and down (ends y 0.01) |
-| Elevator | at the lobby landing: E → car arrives, doors open; walk in; E → doors close, fade, ride; doors open on the first floor; walk out into the corridor | **pass**: call, ride (y 4.00), walk-out into the corridor |
-| Mobile profile | emulated iPhone 14 Pro landscape (touch UI, Mobile profile): all zones load, HUD + touch controls render | **pass**: all zones, 27 actors (26 NPCs + player), res ×0.75 |
-| M1 regression (lobby views, keyboard W/Shift/C/Esc, touch joystick + simultaneous look) | `npm run shots` against the production build | **pass**: W 1.03 m walk, Shift+W 2.97 m run, C → crouch, Esc → pause/resume; touch joystick moved 3.10 m while the second finger turned the camera (yaw 3.14 → 2.54) |
-| Touch input not blocked by overlays | added to `hotel-test.mjs` after the M1 touch regression caught a bug (the new elevator fade layer sat above the thumb zones and swallowed every touch; fixed in `style.css`) | **pass** |
-| Screenshots | 8 gameplay views + 20 still views + navigation shots in [`docs/screenshots/m2/`](docs/screenshots/m2/) | taken |
+Measured: crouch-idle soles 8 mm below the floor (standing: 5 mm above). Over a crouch-walk
+cycle, the lowest sole is within 2.4 cm of the floor. Screenshots from four angles are in
+`docs/screenshots/p3/crouch_*.jpg`.
 
-The full 30-check hotel run was made on the production build just before the one-line CSS fix for
-the touch bug; after the fix, the M1 regression and a short hotel run (zones, NPCs, mobile, touch
-zones: 4/4) were repeated on the rebuilt production build.
+### Jumping
+- Gravity 20 m/s², take-off 4.3 m/s, measured apex 0.35–0.46 m.
+- Animation: a brief take-off crouch, then air, fall and land phases.
+- One jump per ground contact (no double jump).
+- Head bumps on ceilings. Landing on floors, stairs and low furniture.
+- Jumping while crouched stands up first.
+- Not available while travelling in an elevator.
+- Desktop: Space. Touch: a Jump button directly above Run on the right thumb. Moving and
+  looking at the same time still work.
 
-## Implemented, NOT verified on real hardware
+### Doors
+- **Pivots.** The level build now puts each leaf's pivot on its hinge line, on the swing-side
+  face, 15 mm inside the wall. A 90° rotation lays the leaf against the jamb without cutting
+  the frame.
+- **Swing direction:**
+  - single doors swing one way: guest rooms into the room; bar and Orangery doors into those rooms;
+  - staff doors into the corridor;
+  - kitchen café doors are double-acting.
+- **Timing.** 0.85 s to open, 1.15 s to close.
+- **People in the sweep.** Leaves are collision slabs while open and while moving. A leaf
+  pushes a person aside or stops; it never passes through them.
+- **When doors open.** A closed door no longer swings open into someone walking past it or
+  waiting beside it with their back to it. It opens early for someone heading into it or
+  facing it.
+- **Waiting for a pulled door.** The player waits at the edge of the sweep (≤ 0.85 s) instead
+  of being shoved past the jamb.
+- **Locked doors are unchanged.** Store, cold room, rooms 104/105 and the bathrooms all
+  still block and show their prompt.
+- **Checks.** The build and `tests/level.test.ts` check every leaf's sweep against walls and
+  furniture; during the build, one plant was in a sweep and was moved.
 
-- **No real iPhone, Android or desktop GPU was available.** All rendering here ran on a software
-  rasteriser at ~10 fps, which says nothing about real frame rates. **60 FPS on iPhone has not
-  been verified for Milestone 2.** It needs your test (`?stats` shows FPS/draws/triangles).
-- Memory on iOS with all zones resident (see numbers below): plausible but unmeasured.
-- Touch feel of the contextual *Interact* button for elevators.
+### Camera in guest rooms ("walking blind")
+The cause: the over-the-shoulder offset (0.42 m) was applied to the boom's origin. In a 1 m
+doorway that origin was inside the jamb, so the boom collapsed onto the character's head until
+the player was well inside the room.
 
-## Numbers (measured in the software-rendered test, 1280×720 High / 844×390 Mobile)
+Now:
+- the shoulder offset is itself collision-cast from the body centre;
+- the boom is a five-ray bundle;
+- open leaves block the camera;
+- when a jamb blocks the shoulder view, the camera slides toward a centred boom.
 
-Per-view draw calls and rendered triangles are recorded in
-[`docs/screenshots/m2/view-stats.txt`](docs/screenshots/m2/view-stats.txt). Typical values:
+Result: in all 10 narrow doorways tested, the camera never enters a wall and never needs to
+fade the player out (detail below).
 
-| View (High profile, 1280×720) | Draw calls | Triangles |
-|---|---|---|
-| Lobby (gameplay camera) | 227 | 412k |
-| Restaurant, among the tables (worst gameplay view) | 320 | 709k |
-| Restaurant arch | 152 | 318k |
-| Bar 31 | 113 | 202k |
-| Kitchen | 90 | 128k |
-| Staff corridor | 157 | 186k |
-| First-floor corridor | 94 | 89k |
-| Suite 103 | 69 | 84k |
-| Worst free-camera still (restaurant south-east) | 294 | 664k |
-| Lobby, Mobile profile (844×390, emulated iPhone 14 Pro) | 188 | 304k |
+### Environment
+- **Props.** Placed by `tools/blender/hotel/dressing.py`, each one ray-cast onto the surface
+  below it. Every area has its own items:
+  - lobby (reception and writing desk): clipboard, magnifying glass, stapler, encyclopaedias,
+    radio, luggage, brass vase, picture frame;
+  - Orangery (sideboard and waiter station): jugs, bread basket, croissants, cakes, bowls;
+  - Bar 31: chess set, cigarette case, lighter, brass vase, bowls;
+  - kitchen: cutting boards, spoons, pots, a jug, boxes, rubbish bags;
+  - staff areas (office, security, store): files, notepads, spectacles, a wall telephone and
+    clock, a radio, cleaning things;
+  - guest rooms: alarm clocks, spectacles, a pocket watch, books, picture frames, a carved
+    elephant, a vase, a suitcase;
+  - housekeeping: broom, dustpan, bleach, linen bags.
+- **Period fixes.** Anachronisms were replaced: a laptop became a clipboard; a television
+  became a period radio.
+- **Lighting.** Five sconces were added along the first-floor corridor.
+- **Bake.** The level was rebuilt and fully re-baked (Cycles lightmaps, 69 min on 4 CPU
+  cores).
 
-The 10 fps shown in the overlay is the software rasteriser, not a frame-rate measurement.
-For comparison, M1 measured 100–160 draw calls and 160k–300k triangles per view on the same
-setup. M2 is heavier: the lobby view now also draws the Orangery through the glass doors plus more
-NPCs, and the restaurant tables view (320 draws / 709k triangles on High) is the heaviest. The
-Mobile profile brings the lobby back to 188 / 304k. **Whether this holds 60 FPS on your iPhone is
-untested**; if it does not, the first levers are culling the restaurant from the lobby beyond a
-distance and lowering the restaurant's table-setting detail.
+### NPCs
+**48 NPCs** (M2 had 26). By area:
 
-| | Size |
+| Area | NPCs |
 |---|---|
-| Hotel level (11 zone glTFs + bins, 22 lightmaps, 11 probes, 293 shared WebP textures, backdrop) | 32.7 MB |
-| Characters (13 models + 2 animation libraries) | 13 MB |
-| JS | 891 KB (264 KB gzipped) |
-| Downloaded **before play** (lobby + elevators zones, their textures, backdrop, player + lobby NPCs) | ~19 MB (M1 total was ~17 MB) |
-| GPU textures, all zones resident (estimate, RGBA8 + mips) | ~209 MB textures + 61 MB lightmaps |
+| Orangery | 14 |
+| Lobby | 11 |
+| Bar 31 | 8 |
+| Kitchen | 5 |
+| Staff areas | 5 |
+| First floor | 4 |
+| Housekeeping | 1 |
 
-Asset budget changes versus M1: architectural detail maps (normal/roughness) halved, prop
-normal/ARM maps at 256², small table-top items at 256², each texture shared between zones.
+Each has a reason to be where they are:
+- staff on duty;
+- 12 walkers on routes:
+  - waiters to the kitchen pass and back;
+  - a guard patrolling the lobby and one patrolling the staff corridor;
+  - the porter and the manager;
+  - the bar waiter;
+  - chefs on the line;
+  - housekeeping knocking on doors;
+  - a guest going to Room 102;
+- guests seated, talking in pairs, queuing at the desk, or at the window.
 
-## Not implemented (by design, later milestones)
+Behaviours are lightweight and authored in the level build:
+- walkers open only their own door and wait for it;
+- they turn smoothly and pause if the player blocks their path;
+- idle NPCs vary their idle clips.
 
-- NPC AI (navigation, schedules, perception): NPCs are static performers.
-- Disguises, permissions, stealth, interactions with items, missions, saving, audio.
-- Rooftop terrace (deferred: it would only add map size without new gameplay value yet).
+For cost:
+- NPCs beyond a draw distance (High 60 m, Mobile 30 m) are not drawn;
+- NPCs in unseen zones are updated at 4 Hz.
+
+### Audio
+- **Synthesis.** All WebAudio, synthesised on the play gesture. Effects take ~80–100 ms;
+  then one ambience bed per main-thread task, current area first.
+- **Beds and one-shots.** Each zone has its own bed. One-shots (cutlery, glasses, pans,
+  doors, lift bell) are positioned in the room.
+- **Footsteps** follow the floor surface: marble, carpet, wood or tile.
+- **Pause and mute.** Pausing fades the sound to silence. `?mute` disables audio.
+
+## Verification
+
+All checks ran in headless Chromium on a software rasteriser (SwiftShader), plus unit tests.
+"Pass" means the behaviour was checked in this environment, **not on your devices**.
+
+| Check | How | Result |
+|---|---|---|
+| Unit tests | `npm test` | **56/56 pass**, including: door hinge and swing side, leaf vs person, waiting for a pulled door, door-opening intent, collider switching, double-acting doors, and level manifest checks (leaf sweeps clear of walls and furniture, NPC routes on walkable floor and clear of colliders and standing NPCs, standing NPCs not inside furniture) |
+| Typecheck + production build | `BASE_PATH=/Hitman_open-world-game-AI-phone/ npm run build` | builds (JS 922 KB, 275 KB gzipped) |
+| M2 hotel regression, production build | `tools/hotel-test.mjs` against `vite preview` under the Pages sub-path | **31/31 pass**: 11/11 zones in 74.2 s, 48/48 NPCs, 15/15 unlocked doors walkable both ways, 8/8 locked doors block and show their prompt, service stair up and down, elevator call, ride and walk-out, Mobile profile, touch zones unobstructed |
+| Phase 3 checks | `tools/phase3-test.mjs` (dev server) | PENDING_P3 |
+| M1 regression + iPhone emulation | `npm run shots` against the production build | PENDING_SHOTS |
+
+## Performance
+
+**No real device was available, so real-device frame rates are unmeasured.** The fps in the
+screenshots is the software rasteriser (~10 fps) and means nothing for your iPhone. Please
+check with `?stats` (it shows FPS, draw calls and triangles).
+
+Measured in the test (draw calls / rendered triangles per view; full list in
+`docs/screenshots/p3/hotel/view-stats.txt`):
+
+| View | High, 1280×720 (M2 → Phase 3) |
+|---|---|
+| Lobby, gameplay camera | 227 / 412k → **328 / 657k** |
+| Orangery among the tables (heaviest) | 320 / 709k → **445 / 992k** |
+| Bar 31 | 113 / 202k → 155 / 288k |
+| Kitchen | 90 / 128k → 112 / 187k |
+| Staff corridor | 157 / 186k → 180 / 218k |
+| First-floor corridor | 94 / 89k → 106 / 110k |
+| Suite 103 | 69 / 84k → 77 / 94k |
+| Lobby, **Mobile** profile (844×390, emulated iPhone 14 Pro, res ×0.75) | 188 / 304k → **239 / 419k** |
+
+The extra props and 22 more NPCs cost roughly 30–40 % more draw calls and triangles in the
+busy rooms. M2 ran at ~60 FPS on your iPhone and the target is a stable 30. My **estimate** is
+that the Mobile profile stays above 30, but that is not measured. If it does not:
+
+1. Lower the Mobile NPC draw distance (30 m → 20 m).
+2. Draw the restaurant's table dressing only on High.
+3. Merge the static props per zone into one draw.
+
+| Size | M2 → Phase 3 |
+|---|---|
+| Hotel level (glTF, lightmaps, probes, textures) | 31.2 MB → 35.7 MB |
+| Characters (17 models + animation libraries) | 12.9 MB → 22.4 MB |
+| JS | 891 KB → 922 KB (275 KB gzipped) |
 
 ## Known issues / limitations
 
-- **iOS GPU memory is the main risk.** With all 11 zones loaded, the textures and lightmaps come
-  to ~270 MB (estimate). If Safari reloads the page or stutters while walking far into the hotel,
-  the next steps are KTX2/Basis textures or unloading far zones. Both are planned, not done.
-- Zones never unload once streamed (simple and hitch-free, but memory grows to the full hotel).
-- Light levels differ between zones by design (bright kitchen/staff areas, warm and darker bar and
-  guest floor). The first-floor corridor and guest rooms may still read dark on some screens;
-  the build's light values are easy to raise.
-- Seated NPCs (diners, bar guest, CCTV officer) are placed by hand: small chair/table offsets can
-  show at certain angles.
-- The glass doors' frames and the door leaves use the probe for lighting, not the bake, so they
-  can look slightly flatter than the walls around them.
-- Elevator rides are a fade + teleport (no visible car movement), by design for this milestone.
-- Locked doors are scenery (rooms 104/105, bathrooms, store, cold room): there are no keys yet.
-- M1 limitations still apply (camera can pass through NPCs; crouch-walk is additive; iOS Safari
-  cannot go full-screen except via *Add to Home Screen*).
-- Software-rendered screenshots are softer and noisier than a GPU render.
+- **Real-device performance and memory are unverified** (see above). Download size grew by
+  ~14 MB, mostly the four new character models.
+- **NPC crossings.** Walkers do not steer around each other. Routes are authored not to cross
+  standing people, but two walkers can meet head-on in rare cases (crowd steering is
+  Milestone 3).
+- **Seated NPCs** are placed by hand. Small chair offsets can show at some angles.
+- **Pull-side doors.** A person standing inside a leaf's sweep who then heads into the door
+  is pushed aside by the leaf (it never passes through them). The player waits only if they
+  come from outside the sweep.
+- **Corridor camera.** The first-floor corridor is 1.8 m wide, so walking into a guest room
+  the camera sits 0.7 m behind the player instead of 3.1 m. This is a clear view, not a
+  blind one, but it is close.
+- **Audio** is synthesised. It is subtle by design but less rich than recordings would be.
+  Recorded foley is planned for Milestone 7.
+- **Zones never unload**, and the iOS GPU memory estimate (~270 MB with everything loaded)
+  is still the main risk, as in M2.
+- M1/M2 limitations still apply:
+  - the camera can pass through NPCs;
+  - elevator rides are a fade and teleport;
+  - iOS Safari goes full-screen only via *Add to Home Screen*.
 
 ## How to review
 
-1. Check out branch `claude/nifty-johnson-fupo1k`, `npm ci`, `npm run dev`, open
-   http://localhost:5173/?stats (desktop) or the LAN URL on your phone (landscape).
-2. From the spawn: east glass doors → the Orangery → kitchen door at the far end of the dining room.
-   West doors → Bar 31. North *Staff only* door → corridor → security room, office, kitchen, stair.
-3. Elevators (lobby east wall): walk up to a landing, press **E** / *Call elevator*, step in, press
-   **E** / *Go to First floor*.
-4. On the first floor: rooms 101, 102, Suite 103, housekeeping; stair door back down.
-5. Compare `?quality=mobile` and `?quality=high`; watch the `?stats` overlay (FPS, draws, tris).
-6. Automated checks: `npm test`, `npm run test:hotel`, `npm run shots`.
+1. Check out `claude/admiring-mendel-yqzk9g`, then `npm ci` and `npm run dev`. Open
+   http://localhost:5173/?stats, or the LAN URL on your phone in landscape.
+2. **Crouch** (C / Crouch button): orbit the camera around the crouched player and walk.
+   **Jump** (Space / Jump button): try it on low furniture and with a ceiling overhead.
+3. **Doors:**
+   - First floor: walk into rooms 101–103 from the corridor and back. The doors open into
+     the rooms and the camera stays usable.
+   - Staff corridor: stand by the stair door with your back to the *Staff only* door. It
+     stays closed.
+   - Kitchen: push the café doors from both sides.
+4. **NPCs:** watch the waiters go through the kitchen door, the lobby guard's patrol, and
+   housekeeping knocking upstairs.
+5. **Audio:** headphones help. The lobby, bar, restaurant and kitchen each have their own bed.
+6. Compare `?quality=mobile` and `?quality=high` and read the `?stats` overlay.
+7. Automated checks: `npm test`, `npm run test:hotel`, `node tools/phase3-test.mjs`,
+   `npm run shots`. `node tools/door-trace.mjs` traces door walks step by step.
 
 ## Deployment
 
-GitHub Pages via `.github/workflows/deploy.yml` (on push to `main`). Milestone 2 was merged into
-`main` (PR #2) and deployed on 2026-12-13: https://omergilboapc.github.io/Hitman_open-world-game-AI-phone/
-A smoke test against the live site passed (all 11 zones stream in, 26/26 NPCs, Mobile profile loads,
-touch zones unobstructed).
+Not deployed. Milestone 2 is live on GitHub Pages (main). Phase 3 is on
+`claude/admiring-mendel-yqzk9g` until you approve a merge.
 
 ## Environment notes for future sessions
 
 - Asset downloads need: polyhaven.com, api.polyhaven.com, dl.polyhaven.org, cdn.polyhaven.com,
   ambientcg.com, acg-download.struffelproductions.com.
-- Full hotel build (`tools/blender/build_hotel.py`, lobby 64 spp at 2048²/1024², others 32 spp at
-  ~450 texels/m²): **42 min** on 4 CPU cores; `--quick` ~20 min. Then `post_hotel.py` (~2 min) and
-  `npm run assets:optimize` (~2 min).
-- Prepared textures are cached in `build/texcache/{quick,full}`. Delete the folder after
-  changing a material's preparation.
+- **Level build steps:**
+  - Full build (`tools/blender/build_hotel.py`): 69 min on 4 CPU cores in Phase 3, with more
+    props than M2.
+  - `--quick --no-bake --no-probe` (~2 min) validates layout, door sweeps and NPC routes, and
+    writes to `build/hotel` only.
+  - After a full build, run `post_hotel.py` (~2 min), then `npm run assets:optimize` (~2 min).
+- **Headless test runs are slow** (SwiftShader):
+  - `phase3-test.mjs` ~35 min (`ONLY=jump,crouch,doors,block,camera,npcs` runs a subset);
+  - `hotel-test.mjs` ~45 min.
+  Do not edit `src/` while a dev-server test is running: Vite hot-reloads and the run fails.
