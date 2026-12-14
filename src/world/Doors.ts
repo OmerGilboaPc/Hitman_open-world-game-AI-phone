@@ -82,9 +82,13 @@ export interface Opener {
   /** if set, this person only opens that door (NPCs on a route through it) */
   only?: string | null;
   /** horizontal movement intent (m/s), when known: a closed door does not swing open toward
-   *  someone standing or walking past on its swing side, only toward someone heading into it */
+   *  someone on its swing side who is walking past it or standing with their back to it, only
+   *  toward someone heading into it (or standing facing it) */
   vx?: number;
   vz?: number;
+  /** facing direction (unit), used for intent when standing still */
+  fx?: number;
+  fz?: number;
 }
 
 export type DoorEvent = 'open' | 'close' | 'latch';
@@ -302,8 +306,12 @@ export class DoorSystem {
           const reach = swingSide ? def.radius + 0.6 : def.radius;
           if (dist >= reach || dist >= nearD) continue;
           if (swingSide && d.target === 0 && d.t <= 0.05 && o.vx !== undefined && o.vz !== undefined) {
+            // which way the person means to go: where they are walking, or where they face if
+            // standing; the door opens toward them only if that is within 60 degrees of it
             const sp = Math.hypot(o.vx, o.vz);
-            const toward = sp > 0.3 && dist > 1e-3 ? (o.vx * (c[0] - o.x) + o.vz * (c[2] - o.z)) / (sp * dist) : -1;
+            const ix = sp > 0.3 ? o.vx / sp : o.fx ?? 0;
+            const iz = sp > 0.3 ? o.vz / sp : o.fz ?? 0;
+            const toward = dist > 1e-3 ? (ix * (c[0] - o.x) + iz * (c[2] - o.z)) / dist : 1;
             if (toward < 0.5) continue;
           }
           {

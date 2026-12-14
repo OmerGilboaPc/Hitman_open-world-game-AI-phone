@@ -57,11 +57,16 @@ describe('single-swing doors', () => {
     collision.resolveCylinder(p, 0.3, 1.8, 0.35);
     expect(p.z).toBeLessThan(-0.8);
   });
-  it('does not swing open into someone standing or walking past on its swing side', () => {
-    const at = (x: number, z: number, vx: number, vz: number) => ({ x, y: 0, z, r: 0.3, vx, vz });
+  it('does not swing open into someone walking past or standing with their back to it on its swing side', () => {
+    // fx/fz: facing; standing with the back to the door (facing +x, away from it)
+    const at = (x: number, z: number, vx: number, vz: number, fx = 1, fz = 0) => ({ x, y: 0, z, r: 0.3, vx, vz, fx, fz });
     const still = world();
     for (let t = 0; t < 2; t += 1 / 60) still.doors.update(1 / 60, [at(1.2, 0, 0, 0)]);
     expect(still.doors.doors.get('d')!.t).toBe(0);
+    // standing facing the door: it opens for them
+    const facing = world();
+    for (let t = 0; t < 2; t += 1 / 60) facing.doors.update(1 / 60, [at(2.2, 0, 0, 0, -1, 0)]);
+    expect(facing.doors.doors.get('d')!.t).toBe(1);
     const passing = world();
     for (let t = 0; t < 2; t += 1 / 60) passing.doors.update(1 / 60, [at(1.2, 0, 0, 1.4)]);
     expect(passing.doors.doors.get('d')!.t).toBe(0);

@@ -181,10 +181,11 @@ the player cannot walk through it, and the camera treats it as a wall.
 
 When a door opens: from the push side, anyone (the player, or an NPC routed through that door)
 within the door's radius. From the side a single leaf swings toward, the door opens early
-(radius + 0.6 m) for someone **heading into the doorway**, judged from the player's movement
-input (`Player.intent`: within 60° of the door centre, faster than 0.3 m/s), so it also opens for
-someone pushing against it. A closed door no longer swings open into a person who is standing
-next to it, which in a narrow corridor used to wedge the leaf against them. The build prints a warning, and
+(radius + 0.6 m) for someone **heading into the doorway**: their movement input
+(`Player.intent`, so it also opens for someone pushing against it) or, when standing still,
+their facing must be within 60° of the door centre. A closed door no longer swings open into a
+person walking past it or waiting beside it with their back to it, which in a narrow corridor
+used to wedge the leaf against them (and trap the camera). The build prints a warning, and
 `tests/level.test.ts` fails, if any leaf's sweep crosses a wall or a furniture collider.
 
 ## Ambient NPCs (Phase 3)

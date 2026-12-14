@@ -504,6 +504,9 @@ export class Game {
     const intent = this.player?.intent;
     me.vx = intent ? intent.x : 0;
     me.vz = intent ? intent.z : 0;
+    const yaw = this.player?.yaw ?? 0;
+    me.fx = Math.sin(yaw);
+    me.fz = Math.cos(yaw);
     me.x = p.x;
     me.y = p.y;
     me.z = p.z;

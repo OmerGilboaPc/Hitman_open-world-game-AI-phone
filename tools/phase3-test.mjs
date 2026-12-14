@@ -179,10 +179,11 @@ try {
     const tz = -l.dir[0] * Math.sin(a) + l.dir[1] * Math.cos(a);
     const px = l.hinge[0] + tx * l.width * 0.7;
     const pz = l.hinge[2] + tz * l.width * 0.7;
-    await teleport(px, d.center[1], pz, d.center[0], d.center[2]);
+    // standing in the sweep with their back to the door (waiting, talking...)
+    await teleport(px, d.center[1], pz, 2 * px - d.center[0], 2 * pz - d.center[2]);
     await frames(20);
     const idle = (await G(() => window.__game.doors())).find((x) => x.id === d.id);
-    report('door does not swing open into someone standing in its sweep', idle.t === 0, `t=${idle.t}`);
+    report('door does not swing open into someone standing in its sweep, back to it', idle.t === 0, `t=${idle.t}`);
     // now step toward the doorway: the door opens, and its leaf meets the player and stops
     await G(([yaw]) => {
       window.__game.orbit(yaw, 0.12);
