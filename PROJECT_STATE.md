@@ -1,7 +1,51 @@
 # Project State
 
-_Last updated: 2026-12-14. Phase 3 (world polish & immersion) is complete on branch
-`claude/admiring-mendel-yqzk9g` and awaiting review. It is not merged or deployed._
+_Last updated: 2026-12-20. **Milestone 3 (NPC AI)** is complete on branch
+`claude/admiring-mendel-yqzk9g` and awaiting review; it is not merged or deployed. Phase 3 (world
+polish) was merged in PR #3 and deployed._
+
+## Milestone 3 — NPC AI (this branch)
+
+What NPCs now do (no perception or stealth: Milestone 4):
+
+- **Navigate** the whole hotel on an offline-baked multi-level grid (`public/assets/hotel/nav.json`,
+  25.8k nodes, 9.6 KB, bake 0.1 s: `node tools/bake-nav.mjs`). They use both staircases and
+  every unlocked door, and never locked rooms or lifts.
+- **Avoid each other and the player** with predictive steering, sliding along walls, waiting at
+  doors and repathing when stuck.
+- **Follow schedules**:
+  - staff walk their rounds, now pathed;
+  - nine guests move between the lobby, Bar 31 and The Orangery, claiming free seats (49 seats
+    are exported from the Blender build) or standing spots, and talk when they arrive next to
+    someone;
+  - seats are never double-booked;
+  - a game clock starts at 19:30.
+- **Animate through a state machine**:
+  - walk with speed-matched rate, and hesitate when blocked;
+  - sit down and stand up as 0.7 s crossfades with a slide (the CC0 library has no transition
+    clips);
+  - seated, talk and use-object performances.
+- **LOD**:
+  - Animation runs at full rate up to 14 m, half rate to 26 m and quarter rate beyond.
+  - A meshoptimizer LOD1 for every character is built at load, at 36 % of the triangles:
+    136k → 49k over 17 models. It is swapped in beyond 15 m (10 m on mobile).
+- The Phase 3 `Ambient.ts` behaviours remain as the fallback: `?ambient`, or if `nav.json` is
+  missing.
+
+Verification (headless Chromium + SwiftShader in the cloud container):
+
+| Check | Result |
+|---|---|
+| `npm test` (vitest) | 74/74 (new: `tests/nav.test.ts` 6, `tests/npcai.test.ts` 12) |
+| `node tools/m3-test.mjs` (5 min of AI fast-forwarded) | 10/10. Nobody inside walls or furniture; min distance between walkers 0.61 m; no double-booked seat; all 12 round-walkers keep arriving; 9/9 wanderers changed venue; nobody gave up |
+| AI cost | 68 µs per NPC tick, **measured** on the container CPU including Playwright round trips (an upper bound, not a device figure) |
+| Phase 3 regression `tools/phase3-test.mjs` | see below |
+| M2 regression `tools/hotel-test.mjs` (production build) | see below |
+| Real-device performance | **not measured** (needs the user's phone) |
+
+Screenshots: `docs/screenshots/m3/` (restaurant, restaurant arch, bar, lobby after the fast-forward).
+
+# Phase 3 record
 
 ## Summary
 
