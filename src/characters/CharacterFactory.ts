@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Assets } from '../core/Assets';
+import { addDerivedClips } from './ProceduralClips';
 
 /**
  * Loads Rocketbox-derived characters (one GLB per outfit) and the shared per-gender animation
@@ -23,6 +24,10 @@ export const CHARACTER_DEFS: Record<string, { file: string; gender: Gender; labe
   housekeeper: { file: 'housekeeper.glb', gender: 'female', label: 'Housekeeper' },
   guest_female_b: { file: 'guest_female_b.glb', gender: 'female', label: 'Hotel guest' },
   guest_male_b: { file: 'guest_male_b.glb', gender: 'male', label: 'Hotel guest' },
+  manager: { file: 'manager.glb', gender: 'female', label: 'Duty manager' },
+  porter: { file: 'porter.glb', gender: 'male', label: 'Porter' },
+  guest_male_c: { file: 'guest_male_c.glb', gender: 'male', label: 'Hotel guest' },
+  guest_female_c: { file: 'guest_female_c.glb', gender: 'female', label: 'Hotel guest' },
 };
 
 const DIR = 'assets/characters/';
@@ -46,6 +51,8 @@ export class CharacterFactory {
       p = this.assets.loadGLTF(`${DIR}anims_${g}.glb`).then((gltf) => {
         const clips = new Map<string, THREE.AnimationClip>();
         for (const c of gltf.animations) clips.set(c.name, cleanClip(c));
+        // crouch transitions, grounded crouch walk and jump poses (see ProceduralClips)
+        addDerivedClips(gltf.scene, clips);
         return { clips };
       });
       this.libs.set(g, p);
@@ -98,7 +105,7 @@ export class CharacterFactory {
 }
 
 /** Strip scale tracks and non-root translation tracks so one library fits every body. */
-function cleanClip(c: THREE.AnimationClip): THREE.AnimationClip {
+export function cleanClip(c: THREE.AnimationClip): THREE.AnimationClip {
   const tracks = c.tracks.filter((t) => {
     const dot = t.name.lastIndexOf('.');
     const node = t.name.slice(0, dot);

@@ -16,7 +16,7 @@ import numpy as np
 from mathutils import Vector
 
 from . import common as C
-from .common import (MAT, X, Y, Z, NX, NY, mb, dyn, collide, subtract_rects, panel_wall, plain_wall,
+from .common import (idle, route, rp, MAT, X, Y, Z, NX, NY, mb, dyn, collide, subtract_rects, panel_wall, plain_wall,
                      floor_tiles, cylinder, disk, text_mesh, place, top_of, add_light, K, walk_flat, walk_ramp_y,
                      ceiling, portal, npc)
 
@@ -321,39 +321,52 @@ def build():
             lf.box((handle_x - 0.012, yy, z0 + 0.8), (handle_x + 0.012, yy + 0.06, z0 + 1.3), 0.3, mat=MAT["brass"])
         return lf.name
 
+    def leaf_meta(node, hinge, open_deg, d, width, thick, height):
+        """Runtime leaf entry: hinge on the swing-side face at the jamb, 90 degree swing."""
+        return {"node": node, "hinge": C.g(hinge), "open": round(math.radians(open_deg), 4),
+                "dir": [float(d[0]), float(-d[1])], "width": round(width, 3), "thick": thick, "height": round(height, 3)}
+
+    # Hinged leaves sit with their swing-side face 15 mm inside the wall face on the side they open
+    # toward; the hinge line is on that face at the jamb, so an opening leaf never cuts into its frame.
+    FACE_N = Y1 + WALL_T - 0.015       # swing face of leaves opening north (into the staff corridors)
     # staff door (single leaf, hinge west, swings north into the corridor)
     a, b_, hh = STAFF_DOOR
     frame_north(a, b_, 0, hh)
-    yl0, yl1 = Y1 + 0.1, Y1 + 0.15
-    n1 = walnut_leaf("Door__staff__L", (a, yl0, 0), a, b_, yl0, yl1, 0, hh - 0.01, b_ - 0.12)
+    yl0, yl1 = FACE_N - 0.05, FACE_N
+    n1 = walnut_leaf("Door__staff__L", (a + 0.003, yl1, 0), a + 0.003, b_ - 0.003, yl0, yl1, 0, hh - 0.01, b_ - 0.12)
     staff_col = door_collider((a, Y1, 0), (b_, Y1 + WALL_T, hh))
     C.DOORS.append({"id": "staff", "zones": ["lobby", "service"], "kind": "swing", "label": "Staff only",
-                    "leaves": [{"node": n1, "hinge": C.g((a, yl0, 0)), "open": math.radians(95)}],
-                    "center": C.g(((a + b_) / 2, Y1 + 0.15, 0)), "radius": 1.9, "collider": staff_col})
+                    "leaves": [leaf_meta(n1, (a + 0.003, yl1, 0), 90, (1, 0), b_ - a - 0.006, 0.05, hh)],
+                    "center": C.g(((a + b_) / 2, Y1 + 0.15, 0)), "radius": 1.9, "collider": staff_col,
+                    "swing": "single"})
     portal("lobby", "service", (a, Y1 - 0.1, 0), (b_, Y1 + WALL_T + 0.1, hh), door="staff")
 
     # concealed walnut door behind reception (flush with the panelling)
     a, b_, hh = RECEPTION_DOOR
-    n1 = walnut_leaf("Door__reception__L", (b_, Y1 - 0.02, 0), b_, a, Y1 - 0.02, Y1 + 0.03, 0, hh - 0.01, a + 0.1)
+    # flush with the panelling on the lobby side, hinged east, swings north into the staff corridor
+    n1 = walnut_leaf("Door__reception__L", (b_ - 0.003, Y1 + 0.03, 0), b_ - 0.003, a + 0.003, Y1 - 0.02, Y1 + 0.03, 0,
+                     hh - 0.01, a + 0.1)
     rec_col = door_collider((a, Y1, 0), (b_, Y1 + WALL_T, hh))
     br.box((a, Y1 - 0.045, hh), (b_, Y1 - 0.02, hh + 0.012), 0.3)   # brass shadow gap above the leaf
     C.DOORS.append({"id": "reception", "zones": ["lobby", "service"], "kind": "swing", "label": "Back office",
-                    "leaves": [{"node": n1, "hinge": C.g((b_, Y1 - 0.02, 0)), "open": math.radians(-95)}],
-                    "center": C.g(((a + b_) / 2, Y1 + 0.1, 0)), "radius": 1.6, "collider": rec_col})
+                    "leaves": [leaf_meta(n1, (b_ - 0.003, Y1 + 0.03, 0), -90, (-1, 0), b_ - a - 0.006, 0.05, hh)],
+                    "center": C.g(((a + b_) / 2, Y1 + 0.1, 0)), "radius": 1.6, "collider": rec_col,
+                    "swing": "single"})
     portal("lobby", "service", (a, Y1 - 0.1, 0), (b_, Y1 + WALL_T + 0.1, hh), door="reception")
 
     # mezzanine double doors to the first-floor guest corridor
     a, b_, hh = MEZZ_DOOR
     frame_north(a, b_, MZ_H, hh)
     m = (a + b_) / 2
-    yl0, yl1 = Y1 + 0.1, Y1 + 0.15
-    nl = walnut_leaf("Door__mezz__L", (a, yl0, MZ_H), a, m - 0.003, yl0, yl1, MZ_H, hh - 0.01, m - 0.08)
-    nr = walnut_leaf("Door__mezz__R", (b_, yl0, MZ_H), b_, m + 0.003, yl0, yl1, MZ_H, hh - 0.01, m + 0.08)
+    yl0, yl1 = FACE_N - 0.05, FACE_N
+    nl = walnut_leaf("Door__mezz__L", (a + 0.003, yl1, MZ_H), a + 0.003, m - 0.003, yl0, yl1, MZ_H, hh - 0.01, m - 0.08)
+    nr = walnut_leaf("Door__mezz__R", (b_ - 0.003, yl1, MZ_H), b_ - 0.003, m + 0.003, yl0, yl1, MZ_H, hh - 0.01, m + 0.08)
     mz_col = door_collider((a, Y1, MZ_H), (b_, Y1 + WALL_T, hh))
+    lw = m - a - 0.006
     C.DOORS.append({"id": "mezz", "zones": ["lobby", "upper"], "kind": "swing", "label": "Guest rooms",
-                    "leaves": [{"node": nl, "hinge": C.g((a, yl0, MZ_H)), "open": math.radians(95)},
-                               {"node": nr, "hinge": C.g((b_, yl0, MZ_H)), "open": math.radians(-95)}],
-                    "center": C.g((m, Y1 + 0.15, MZ_H)), "radius": 2.0, "collider": mz_col})
+                    "leaves": [leaf_meta(nl, (a + 0.003, yl1, MZ_H), 90, (1, 0), lw, 0.05, hh - MZ_H),
+                               leaf_meta(nr, (b_ - 0.003, yl1, MZ_H), -90, (-1, 0), lw, 0.05, hh - MZ_H)],
+                    "center": C.g((m, Y1 + 0.15, MZ_H)), "radius": 2.0, "collider": mz_col, "swing": "single"})
     portal("lobby", "upper", (a, Y1 - 0.1, MZ_H), (b_, Y1 + WALL_T + 0.1, hh), door="mezz")
 
     # bar double doors on the west wall (swing west into the bar)
@@ -362,7 +375,7 @@ def build():
     fr.box((X0, 9.4, 0), (X0 + 0.1, 9.48, 2.88), 0.5, skip=("-x",))
     fr.box((X0, 7.6, 2.8), (X0 + 0.1, 9.4, 2.88), 0.5, skip=("-x",))
     m = (y0_ + y1_) / 2
-    xl0, xl1 = X0 - 0.15, X0 - 0.1
+    xl0, xl1 = X0 - WALL_T + 0.015, X0 - WALL_T + 0.065     # swing face (west) 15 mm inside the bar wall face
 
     def bar_leaf(key, hinge_y, y_to, handle_y):
         lf = dyn(key, "walnut", "B", origin=(xl0, hinge_y, 0))
@@ -371,13 +384,14 @@ def build():
         for xx in (xl0 - 0.06, xl1):
             lf.box((xx, handle_y - 0.012, 0.8), (xx + 0.06, handle_y + 0.012, 1.6), 0.3, mat=MAT["brass"])
         return lf.name
-    nl = bar_leaf("Door__bar__L", y0_, m - 0.003, m - 0.08)
-    nr = bar_leaf("Door__bar__R", y1_, m + 0.003, m + 0.08)
+    nl = bar_leaf("Door__bar__L", y0_ + 0.003, m - 0.003, m - 0.08)
+    nr = bar_leaf("Door__bar__R", y1_ - 0.003, m + 0.003, m + 0.08)
     bar_col = door_collider((X0 - WALL_T, y0_, 0), (X0, y1_, hh))
+    lw = m - y0_ - 0.006
     C.DOORS.append({"id": "bar", "zones": ["lobby", "bar"], "kind": "swing", "label": "Bar 31",
-                    "leaves": [{"node": nl, "hinge": C.g((xl0, y0_, 0)), "open": math.radians(95)},
-                               {"node": nr, "hinge": C.g((xl0, y1_, 0)), "open": math.radians(-95)}],
-                    "center": C.g((X0 - 0.15, m, 0)), "radius": 2.0, "collider": bar_col})
+                    "leaves": [leaf_meta(nl, (xl0, y0_ + 0.003, 0), 90, (0, 1), lw, 0.05, hh),
+                               leaf_meta(nr, (xl0, y1_ - 0.003, 0), -90, (0, -1), lw, 0.05, hh)],
+                    "center": C.g((X0 - 0.15, m, 0)), "radius": 2.0, "collider": bar_col, "swing": "single"})
     portal("lobby", "bar", (X0 - WALL_T - 0.1, y0_, 0), (X0 + 0.1, y1_, hh), door="bar")
 
     # restaurant: bronze-framed glass double doors (swing east into the foyer)
@@ -386,10 +400,10 @@ def build():
     fr.box((X1 - 0.1, 8.2, 0), (X1, 8.28, 3.08), 0.5, skip=("+x",))
     fr.box((X1 - 0.1, 5.2, 3.0), (X1, 8.2, 3.08), 0.5, skip=("+x",))
     m = (y0_ + y1_) / 2
-    xg0, xg1 = X1 + 0.08, X1 + 0.13
+    xg0, xg1 = X1 + WALL_T - 0.065, X1 + WALL_T - 0.015    # swing face (east) 15 mm inside the foyer wall face
 
     def glass_leaf(key, hinge_y, y_to, handle_y):
-        lf = dyn(key, "bronze", "B", origin=(xg0, hinge_y, 0))
+        lf = dyn(key, "bronze", "B", origin=(xg1, hinge_y, 0))
         lo, hi = sorted((hinge_y, y_to))
         s = 0.07
         lf.box((xg0, lo, 0), (xg1, lo + s, hh - 0.01), 0.5)
@@ -401,13 +415,15 @@ def build():
         for xx in (xg0 - 0.07, xg1):
             lf.box((xx, handle_y - 0.015, 0.7), (xx + 0.07, handle_y + 0.015, 2.1), 0.3, mat=MAT["brass"])
         return lf.name
-    nl = glass_leaf("Door__orangery__L", y0_, m - 0.004, m - 0.12)
-    nr = glass_leaf("Door__orangery__R", y1_, m + 0.004, m + 0.12)
+    nl = glass_leaf("Door__orangery__L", y0_ + 0.003, m - 0.004, m - 0.12)
+    nr = glass_leaf("Door__orangery__R", y1_ - 0.003, m + 0.004, m + 0.12)
     rest_col = door_collider((X1, y0_, 0), (X1 + WALL_T, y1_, hh))
+    lw = m - y0_ - 0.007
     C.DOORS.append({"id": "orangery", "zones": ["lobby", "restaurant"], "kind": "swing", "label": "The Orangery",
-                    "leaves": [{"node": nl, "hinge": C.g((xg0, y0_, 0)), "open": math.radians(-92)},
-                               {"node": nr, "hinge": C.g((xg0, y1_, 0)), "open": math.radians(92)}],
-                    "center": C.g((X1 + 0.1, m, 0)), "radius": 2.4, "collider": rest_col, "glass": True})
+                    "leaves": [leaf_meta(nl, (xg1, y0_ + 0.003, 0), -90, (0, 1), lw, 0.05, hh),
+                               leaf_meta(nr, (xg1, y1_ - 0.003, 0), 90, (0, -1), lw, 0.05, hh)],
+                    "center": C.g((X1 + 0.1, m, 0)), "radius": 2.4, "collider": rest_col, "glass": True,
+                    "swing": "single"})
     portal("lobby", "restaurant", (X1 - 0.1, y0_, 0), (X1 + WALL_T + 0.1, y1_, hh), door="orangery")
 
     # elevators (east wall): recess, bronze landing doors (dynamic), black marble portal, buttons
@@ -648,11 +664,36 @@ def build():
     # ----------------------------------------------------------------------------------------
     # NPCs (Milestone 1 ambient performers)
     # ----------------------------------------------------------------------------------------
-    npc("receptionist", "receptionist", "idle", -1.6, 7.0, 0, 180)
+    # Phase 3: ambient behaviours (see src/world/Ambient.ts). Seated guests face the way their
+    # chair faces (npc yaw = chair rot - 180).
+    npc("receptionist", "receptionist", "idle", -1.6, 7.16, 0, 180,
+        behavior=idle(["idle", "documents", "idle_b", "idle_look", "documents"], hold=(5, 11)))
+    npc("manager", "manager", "documents", 3.4, 7.16, 0, 180,
+        behavior=route([rp(3.4, 7.16, wait=(7, 14), anims=["documents", "idle_b"], face=180),
+                        rp(0.7, 7.16, wait=(5, 10), anims=["phone", "idle"], face=180)], walk="walk_slow"))
     npc("guest_desk", "guest_male_a", "talk", 1.4, 5.65, 0, 0)
-    npc("guard", "guard", "idle_look", 11.7, 0.25, 0, 90)
-    npc("guest_lounge", "guest_female_a", "idle", -8.4, -3.6, 0, 200)
-    npc("guest_window", "guest_male_a", "phone", 7.2, -8.6, 0, 160)
+    npc("guest_queue", "guest_female_c", "idle", -2.3, 5.5, 0, 10,
+        behavior=idle(["idle", "idle_look", "text", "idle_b"], hold=(4, 9)))
+    npc("guard", "guard", "idle_look", 11.7, 0.25, 0, 90,
+        behavior=idle(["idle_look", "idle", "idle_look_b", "wait"], hold=(6, 12)))
+    npc("guard_patrol", "guard_female", "walk_slow", -3.8, 1.6, 0, 90,
+        behavior=route([rp(-3.8, 1.6, wait=(2, 5), anims=["idle_look"], face=90),
+                        rp(-4.2, -6.4, wait=(3, 6), anims=["idle_look", "idle"], face=180),
+                        rp(4.5, -6.4, wait=(2, 5), anims=["idle_look_b"], face=-90),
+                        rp(4.2, 1.8, wait=(3, 7), anims=["idle_look", "wait"], face=0)], walk="walk_slow"))
+    npc("porter", "porter", "walk", -4.8, 4.9, 0, 200,
+        behavior=route([rp(-4.8, 4.9, wait=(4, 8), anims=["idle_b", "wait"], face=200),
+                        rp(-2.0, -6.8, wait=(5, 9), anims=["wait", "idle_look"], face=180),
+                        rp(3.0, -4.5, wait=(1, 2)),
+                        rp(9.6, 1.5, wait=(4, 8), anims=["idle", "wait_b"], face=-90)], start=1))
+    npc("guest_lounge", "guest_female_a", "talk", -8.4, -3.6, 0, -128,
+        behavior=idle(["talk", "idle_b", "talk_relaxed", "idle"], hold=(4, 8)))
+    npc("guest_lounge_b", "guest_male_c", "talk_b", -7.75, -4.1, 0, 52,
+        behavior=idle(["idle_b", "talk_b", "idle", "talk"], hold=(4, 8)))
+    npc("guest_armchair", "guest_male_b", "sit_idle", -11.25, -5.05, 0, -90,
+        behavior=idle(["sit_idle", "sit_look", "sit_relaxed"], hold=(8, 16)))
+    npc("guest_window", "guest_male_a", "phone", 7.2, -8.6, 0, 160,
+        behavior=idle(["phone", "text", "idle_look", "phone"], hold=(6, 12)))
 
 
 SHOTS = {

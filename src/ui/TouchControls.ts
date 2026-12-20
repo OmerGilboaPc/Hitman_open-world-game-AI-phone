@@ -4,8 +4,9 @@ import type { InputState } from '../core/Input';
  * Mobile controls.
  * - Left half: dynamic virtual joystick (appears where the thumb lands, follows when dragged far).
  * - Right half: drag to look. Each touch is tracked by identifier so both thumbs work at once.
- * - Buttons: Run (hold or double-tap stick to lock), Crouch (toggle), Interact (contextual),
- *   Action, Inventory, Pause.
+ * - Buttons: Run (hold or double-tap stick to lock), Jump, Crouch (toggle), Interact (contextual),
+ *   Action, Inventory, Pause. Jump sits on the arc of the right-thumb cluster, between Run and
+ *   Action, so it is reachable without leaving the look zone's thumb position for long.
  * The whole layer uses pointer events with touch-action: none, so iOS Safari does not scroll,
  * zoom, or select text while playing.
  */
@@ -40,6 +41,7 @@ export class TouchControls {
         <button class="tbtn tbtn-interact" data-b="interact" aria-label="Interact">${ICON.hand}<span>Interact</span></button>
         <button class="tbtn tbtn-action" data-b="action" aria-label="Action">${ICON.action}<span>Action</span></button>
         <button class="tbtn tbtn-crouch" data-b="crouch" aria-label="Crouch">${ICON.crouch}<span>Crouch</span></button>
+        <button class="tbtn tbtn-jump" data-b="jump" aria-label="Jump">${ICON.jump}<span>Jump</span></button>
         <button class="tbtn tbtn-run" data-b="run" aria-label="Run">${ICON.run}<span>Run</span></button>
       </div>`;
     parent.appendChild(el);
@@ -106,6 +108,9 @@ export class TouchControls {
         break;
       case 'interact':
         if (down) this.input.interactPressed = true;
+        break;
+      case 'jump':
+        if (down) this.input.jumpPressed = true;
         break;
       case 'pause':
         if (down) this.onPause();
@@ -219,5 +224,6 @@ const ICON = {
   hand: svg('<path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12M11 11V5a1.5 1.5 0 0 1 3 0v6M14 11V6.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-.5A5.5 5.5 0 0 1 6 17.5L4.5 14a1.5 1.5 0 0 1 2.6-1.4L8 14"/>'),
   action: svg('<circle cx="12" cy="12" r="7"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>'),
   crouch: svg('<circle cx="12" cy="5" r="2"/><path d="M10 9l-2 5 4 1 1 5M12 15l4-2-2-4h-4"/>'),
+  jump: svg('<circle cx="12" cy="4.5" r="2"/><path d="M12 8v6M8 10l4-2 4 2M9 20l3-6 3 6M5 22h14"/>'),
   run: svg('<circle cx="14" cy="4.5" r="2"/><path d="M8 21l3-6 3 2v5M6 11l3-3h4l3 4 3 1M11 15l1-5"/>'),
 };

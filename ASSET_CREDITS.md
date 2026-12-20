@@ -175,6 +175,101 @@ All downloaded by `tools/fetch_assets.py` (licence read from the provider API/pa
 | Guest (male, B) | `Business_Male_05` |
 | Added clips (both libraries) | `m_/f_sit_table_idle_neutral_01`, `m_/f_drink_idle`, `m_/f_idle_waiting_01` |
 
+## Phase 3 additions (world polish) — Poly Haven (CC0)
+
+Set dressing (`tools/blender/hotel/dressing.py`, plus the bar's chess game and the 1930s swaps in
+`upper.py` / `service.py`). Licences re-checked through the Poly Haven API at download
+(`tools/fetch_assets.py`).
+
+| Asset | Author(s) | Provider | Licence | Used for |
+|---|---|---|---|---|
+| [Book Encyclopedia Set 01](https://polyhaven.com/a/book_encyclopedia_set_01) | John Malcolm | Poly Haven | CC0 1.0 | Reference books (reception, guest rooms) |
+| [Standing Picture Frame 01](https://polyhaven.com/a/standing_picture_frame_01) | James Ray Cock | Poly Haven | CC0 1.0 | Photograph on the Room 101 commode |
+| [Standing Picture Frame 02](https://polyhaven.com/a/standing_picture_frame_02) | James Ray Cock | Poly Haven | CC0 1.0 | Photographs (mezzanine console, guest corridor) |
+| [Brass Vase 02](https://polyhaven.com/a/brass_vase_02) | Rico Cilliers | Poly Haven | CC0 1.0 | Vase by the lifts |
+| [Brass Vase 03](https://polyhaven.com/a/brass_vase_03) | Rico Cilliers | Poly Haven | CC0 1.0 | Bud vase on the bar |
+| [Ceramic Vase 03](https://polyhaven.com/a/ceramic_vase_03) | James Ray Cock | Poly Haven | CC0 1.0 | Suite vase |
+| [Ceramic Vase 04](https://polyhaven.com/a/ceramic_vase_04) | James Ray Cock | Poly Haven | CC0 1.0 | Guest corridor vase |
+| [Carved Wooden Elephant](https://polyhaven.com/a/carved_wooden_elephant) | Greg Zaal | Poly Haven | CC0 1.0 | Suite ornament |
+| [Chess Set](https://polyhaven.com/a/chess_set) | Riley Queen | Poly Haven | CC0 1.0 | Chess game in Bar 31 |
+| [Magnifying Glass 01](https://polyhaven.com/a/magnifying_glass_01) | Nazar Borodavka | Poly Haven | CC0 1.0 | Reception counter |
+| [Alarm Clock 01](https://polyhaven.com/a/alarm_clock_01) | Yann Kervran, James Ray Cock | Poly Haven | CC0 1.0 | Bedside clocks |
+| [Jug 01](https://polyhaven.com/a/jug_01) | Kuutti Siitonen | Poly Haven | CC0 1.0 | Water jugs (restaurant tables) |
+| [Metal Jug](https://polyhaven.com/a/metal_jug) | Anzor Lezhava | Poly Haven | CC0 1.0 | Jugs (sideboard, kitchen pass) |
+| [Wooden Bowl 01](https://polyhaven.com/a/wooden_bowl_01) | Oliver Harries | Poly Haven | CC0 1.0 | Fruit bowl (waiters' station) |
+| [Wooden Bowl 02](https://polyhaven.com/a/wooden_bowl_02) | Kuutti Siitonen | Poly Haven | CC0 1.0 | Garnish bowl (bar) |
+| [Croissant](https://polyhaven.com/a/croissant) | Greg Zaal, Dario Barresi | Poly Haven | CC0 1.0 | Bread on the restaurant tables |
+| [Carrot Cake](https://polyhaven.com/a/carrot_cake) | Greg Zaal, James Ray Cock | Poly Haven | CC0 1.0 | Sideboard cake |
+| [Strawberry Chocolate Cake](https://polyhaven.com/a/strawberry_chocolate_cake) | Kuutti Siitonen | Poly Haven | CC0 1.0 | Dessert on the waiters' station |
+| [Food Apple 01](https://polyhaven.com/a/food_apple_01) | Oliver Harries | Poly Haven | CC0 1.0 | Fruit |
+| [Pears Asian 01](https://polyhaven.com/a/food_pears_asian_01) | Amal Kumar | Poly Haven | CC0 1.0 | Fruit |
+| [Food Pomegranate 01](https://polyhaven.com/a/food_pomegranate_01) | Oliver Harries | Poly Haven | CC0 1.0 | Fruit |
+| [Lemon](https://polyhaven.com/a/lemon) | Kuutti Siitonen | Poly Haven | CC0 1.0 | Bar garnish |
+| [Food Lime 01](https://polyhaven.com/a/food_lime_01) | Oliver Harries | Poly Haven | CC0 1.0 | Bar garnish, kitchen |
+| [Brass Pot 01](https://polyhaven.com/a/brass_pot_01) | Rico Cilliers | Poly Haven | CC0 1.0 | Kitchen pass |
+| [Ceramic Pot](https://polyhaven.com/a/ceramic_pot) | Aron Łyczek | Poly Haven | CC0 1.0 | Kitchen crock |
+| [Wooden Cutting Board](https://polyhaven.com/a/wooden_cutting_board) | Kuutti Siitonen | Poly Haven | CC0 1.0 | Kitchen pass |
+| [Wooden Spoon](https://polyhaven.com/a/wooden_spoon) | Ronnie Barter | Poly Haven | CC0 1.0 | Kitchen pass |
+| [Yellow Onion](https://polyhaven.com/a/yellow_onion) | Kuutti Siitonen | Poly Haven | CC0 1.0 | Kitchen mise en place |
+| [Sweet Potato](https://polyhaven.com/a/sweet_potato) | Jan Martens | Poly Haven | CC0 1.0 | Kitchen mise en place |
+| [CheeseBox_01](https://polyhaven.com/a/CheeseBox_01) | Gabriel Radić | Poly Haven | CC0 1.0 | Kitchen pass |
+| [Wooden Crate 01](https://polyhaven.com/a/wooden_crate_01) | James Ray Cock | Poly Haven | CC0 1.0 | Kitchen deliveries |
+| [Cardboard Box 01](https://polyhaven.com/a/cardboard_box_01) | Rahul Chaudhary | Poly Haven | CC0 1.0 | Deliveries (kitchen, staff corridor, housekeeping) |
+| [Round Spectacles](https://polyhaven.com/a/round_spectacles) | Sean Buckley | Poly Haven | CC0 1.0 | Office desk, Room 101 nightstand |
+| [Vintage Pocket Watch](https://polyhaven.com/a/vintage_pocket_watch) | Tal Swicegood | Poly Haven | CC0 1.0 | Room 101 nightstand |
+| [Wicker Basket 01](https://polyhaven.com/a/wicker_basket_01) | Kuutti Siitonen | Poly Haven | CC0 1.0 | Bread baskets, suite fruit basket |
+| [Cigarette Case](https://polyhaven.com/a/cigarette_case) | Michał Wiśniewski | Poly Haven | CC0 1.0 | Bar counter |
+| [Vintage Lighter](https://polyhaven.com/a/vintage_lighter) | Slinc | Poly Haven | CC0 1.0 | Bar counter |
+| [Wooden Broom](https://polyhaven.com/a/wooden_broom) | Balen | Poly Haven | CC0 1.0 | Staff corridor, housekeeping |
+| [Dustpan](https://polyhaven.com/a/dustpan) | Balen | Poly Haven | CC0 1.0 | Housekeeping |
+| [Wooden Bucket 01](https://polyhaven.com/a/wooden_bucket_01) | James Ray Cock | Poly Haven | CC0 1.0 | Staff corridor, housekeeping |
+| [Bleach Bottle](https://polyhaven.com/a/bleach_bottle) | James Ray Cock | Poly Haven | CC0 1.0 | Staff corridor, housekeeping |
+| [Trashbag](https://polyhaven.com/a/trashbag) | Benny Weimer | Poly Haven | CC0 1.0 | Kitchen, staff corridor, housekeeping |
+| [Vintage Telephone Wall Clock](https://polyhaven.com/a/vintage_telephone_wall_clock) | Adrian C | Poly Haven | CC0 1.0 | Back-office wall telephone |
+| [Vintage Radio Transceiver](https://polyhaven.com/a/vintage_radio_transceiver) | Mateusz Sadek | Poly Haven | CC0 1.0 | 1930s wireless sets (reception, security, Room 101 — replaces Milestone 2's television) |
+| [Vintage Stapler](https://polyhaven.com/a/vintage_stapler) | Mateusz Sadek | Poly Haven | CC0 1.0 | Reception, back office |
+| [Office Notepads](https://polyhaven.com/a/office_notepads) | Ulan Cabanilla | Poly Haven | CC0 1.0 | Back office |
+| [Clipboard](https://polyhaven.com/a/clipboard) | ProgrammerOnCoffee | Poly Haven | CC0 1.0 | Guest register, duty logs (replaces Milestone 2's laptop) |
+| [Hanging Picture Frame 01](https://polyhaven.com/a/hanging_picture_frame_01) | James Ray Cock | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Brass Candleholders](https://polyhaven.com/a/brass_candleholders) | Tina | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Wooden Candlestick](https://polyhaven.com/a/wooden_candlestick) | Josh Dean | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Ceramic Vase 02](https://polyhaven.com/a/ceramic_vase_02) | James Ray Cock | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Vintage Oil Lamp](https://polyhaven.com/a/vintage_oil_lamp) | Monsta3D | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Postcard Set 01](https://polyhaven.com/a/postcard_set_01) | James Ray Cock, Jurita Burger | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Gothic Coffee Table](https://polyhaven.com/a/gothic_coffee_table) | Ulan Cabanilla | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Chinese Screen Panels](https://polyhaven.com/a/chinese_screen_panels) | Kirill Sannikov | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Anthurium Botany 01](https://polyhaven.com/a/anthurium_botany_01) | Rob Tuytel, Rico Cilliers | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Calathea Orbifolia 01](https://polyhaven.com/a/calathea_orbifolia_01) | Rob Tuytel, Rico Cilliers | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Fern 02](https://polyhaven.com/a/fern_02) | Rob Tuytel, Rico Cilliers | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Shrub Sorrel 01](https://polyhaven.com/a/shrub_sorrel_01) | Rico Cilliers | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Coffee Cart 01](https://polyhaven.com/a/CoffeeCart_01) | Joe Seabuhr | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Brass Pot 02](https://polyhaven.com/a/brass_pot_02) | Rico Cilliers | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Russian Food Cans 01](https://polyhaven.com/a/russian_food_cans_01) | Kosan Aziz | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Fishermans Hat](https://polyhaven.com/a/fishermans_hat) | PierreB3D | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Metal Trash Can](https://polyhaven.com/a/metal_trash_can) | GurJas Studios | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Vintage Wooden Drawer 01](https://polyhaven.com/a/vintage_wooden_drawer_01) | James Ray Cock | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+| [Lantern 01](https://polyhaven.com/a/Lantern_01) | Rajil Jose Macatangay | Poly Haven | CC0 1.0 | Downloaded and evaluated; not used in the build |
+
+### Characters and clips added in Phase 3 — Microsoft Rocketbox (MIT, notice above)
+
+| In game | Rocketbox asset |
+|---|---|
+| Duty manager | `Business_Female_01` |
+| Porter | `Business_Male_04` |
+| Guest (male, C) | `Male_Adult_03` |
+| Guest (female, C) | `Female_Adult_09` |
+| Added clips (male and female libraries) | `idle_neutral_02/03`, `idle_look_around_02`, `walk_stroll_01`, `run_neutral_01` (female), `sit_chair_idle_look_around`, `sit_chair_idle_relaxed_01`, `gestic_talk_neutral_02`, `gestic_talk_relaxed_01`, `cell_phone_textmessage`, `cell_phone_talk_01` (female), `sit_table_idle_look_around`, `sit_table_gestic_thoughtful`, `drink_drinking`, `idle_waiting_02`, `documentfile_idle`, `trolley_idle`, `hold_bag_idle`, `wave_01`, `knock_door` (female), `crouch_idle/in/out` (female) |
+
+Derived clips (made at load time from the clips above, `src/characters/ProceduralClips.ts`):
+crouch enter/exit (trimmed), a ground-locked crouch-walk (blend of the crouch pose and the slow
+walk's leg motion) and the jump phases (takeoff, air, fall, landing — posed from the crouch and
+idle clips). Rocketbox has no jump or crouch-walk motion capture.
+
+### Audio — original (synthesised)
+
+All Phase 3 sounds (ambience beds, footsteps, doors, lift bell, cutlery, glasses, pans) are
+synthesised at run time by `src/audio/AudioSystem.ts`; no recordings are used or downloaded.
+
 ## Original work in this repository
 
 - Hotel Aurelian architecture — lobby (walls, floors, columns, reception desk, stair, mezzanine,

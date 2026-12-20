@@ -12,7 +12,7 @@ behind the double swing door in the north wall.
 import math
 
 from . import common as C
-from .common import MAT, X, Y, Z, NX, NY, mb, collide, place, top_of, add_light, K, walk_flat, ceiling, npc
+from .common import MAT, X, Y, Z, NX, NY, mb, collide, place, top_of, add_light, K, walk_flat, ceiling, npc, idle, route, rp
 from . import arch as A
 
 FX0, FX1, FY0, FY1, FH = 14.3, 19.6, 4.0, 9.7, 3.2
@@ -292,7 +292,7 @@ def build():
 
     # kitchen door (double swing, walnut)
     A.door("kitchen", ["restaurant", "kitchen"], "x", DY1, DY1 + 0.3, KDOOR[0], KDOOR[1], 0.0, KDOOR[2],
-           "restaurant", swing=1, double=True, leaf_mat="walnut", label="Kitchen", panels=True,
+           "restaurant", swing=1, double=True, double_acting=True, leaf_mat="walnut", label="Kitchen", panels=True,
            reveal_mat="walnut", threshold="black", radius=1.6)
 
     # wine wall + waiters' station on the west wall, maitre d' stand by the arch
@@ -347,18 +347,42 @@ def build():
         A.downlight(x, 7.3, DH, 26, WARM)
 
     # ------------------------------------------------------------------------------------- NPCs
-    npc("maitre_d", "maitre_d", "idle", sx, sy - 0.55, 0.0, 30)
+    npc("maitre_d", "maitre_d", "idle", sx, sy - 0.55, 0.0, 30,
+        behavior=idle(["idle", "documents", "idle_look", "idle_b"], hold=(5, 10)))
     npc("waiter_station", "waiter", "wait", DX0 + 1.15, 1.1, 0.0, 90)
-    npc("waiter_floor", "waiter", "idle", 26.0, -4.6, 0.0, 200)
-    for (tx_, ty_), ang, nid, model in (((24.0, -2.6), 45, "diner_a", "guest_female_b"),
-                                        ((24.0, -2.6), 225, "diner_b", "guest_male_b"),
-                                        ((28.0, 1.4), 135, "diner_c", "guest_male_a")):
+    # the floor waiter's round: kitchen pass -> centre tables -> window tables -> kitchen
+    kx = (KDOOR[0] + KDOOR[1]) / 2
+    npc("waiter_floor", "waiter", "walk", 26.0, -4.6, 0.0, 200,
+        behavior=route([rp(kx, DY1 - 1.3, wait=(0.2, 0.5), door="kitchen"),
+                        rp(kx, DY1 + 2.0, wait=(3, 6), anims=["wait", "idle"], face=0),
+                        rp(kx, DY1 + 1.3, wait=(0.2, 0.5), door="kitchen"),
+                        rp(kx, DY1 - 1.3),
+                        rp(26.0, 4.2),
+                        rp(26.0, -0.6, wait=(3, 6), anims=["idle_look", "wait"], face=135),
+                        rp(26.0, -4.6, wait=(2, 4), anims=["wait"], face=200),
+                        rp(31.2, -4.2, wait=(4, 7), anims=["wait", "idle_b"], face=-90)], start=6))
+    npc("waiter_b", "waiter", "walk", 22.1, 2.6, 0.0, 180,
+        behavior=route([rp(22.1, 2.6, wait=(4, 8), anims=["idle", "wait"], face=-90),
+                        rp(22.1, -4.6, wait=(3, 6), anims=["wait"], face=-90),
+                        rp(22.1, -8.3, wait=(3, 6), anims=["idle_look", "wait"], face=-45)], walk="walk_slow"))
+    seats = (((24.0, -2.6), 45, "diner_a", "guest_female_b"),
+             ((24.0, -2.6), 225, "diner_b", "guest_male_b"),
+             ((28.0, 1.4), 135, "diner_c", "guest_male_a"),
+             ((28.0, -6.6), 315, "diner_e", "guest_male_c"),
+             ((28.0, -6.6), 135, "diner_f", "guest_female_c"),
+             ((24.0, 1.4), 225, "diner_g", "guest_female_a"),
+             ((24.0, 1.4), 45, "diner_h", "guest_male_b"))
+    for (tx_, ty_), ang, nid, model in seats:
         a = math.radians(ang)
         x, y = tx_ + math.cos(a) * 0.82, ty_ + math.sin(a) * 0.82
         yaw = math.degrees(math.atan2(-(tx_ - x), (ty_ - y)))  # face the table centre
-        npc(nid, model, "sit_table", x, y, 0.0, yaw)
+        npc(nid, model, "sit_table", x, y, 0.0, yaw,
+            behavior=idle(["sit_table", "sit_table_look", "sit_table", "sit_table_think"], hold=(6, 14)))
     x, y = TWO[1][0], TWO[1][1] - 0.62
     npc("diner_d", "guest_female_a", "sit_table", x, y, 0.0, 0)
+    x, y = TWO[3][0], TWO[3][1]
+    npc("diner_i", "guest_female_b", "sit_table", x, y + 0.62, 0.0, 180)
+    npc("diner_j", "guest_male_c", "sit_table", x, y - 0.62, 0.0, 0)
 
 
 SHOTS = {

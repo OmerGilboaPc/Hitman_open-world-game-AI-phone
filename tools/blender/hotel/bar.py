@@ -10,7 +10,7 @@ under the mezzanine).
 import math
 
 from . import common as C
-from .common import MAT, X, Y, Z, NX, NY, mb, collide, place, top_of, add_light, K, walk_flat, ceiling, npc
+from .common import MAT, X, Y, Z, NX, NY, mb, collide, place, top_of, add_light, K, walk_flat, ceiling, npc, idle, route, rp
 from . import arch as A
 
 BX0, BX1, BY0, BY1, BH = -25.7, -14.3, -1.2, 10.0, 4.2
@@ -222,12 +222,13 @@ def build():
     place("tea_set_01", -18.6, 0.95, top_of(t1), scale=0.55, solid=False, atlas=None, name="tea_set_01")
     place("sofa_03", BX1 - 0.5, 5.3, 0, rot=-90, scale=0.9, name="sofa_03")
     ct = place("coffee_table_round_01", -16.25, 5.3, 0, scale=0.85, name="coffee_table_round_01")
-    place("ceramic_vase_01", -16.25, 5.3, top_of(ct), solid=False, atlas=None, name="ceramic_vase_01")
+    # a game of chess between the two guests in the armchairs (phase 3)
+    place("chess_set", -16.3, 5.3, top_of(ct), rot=90, scale=0.62, solid=False, atlas=None, name="chess_set")
     place("ArmChair_01", -17.75, 4.45, 0, rot=90 - 20, name="ArmChair_01")
     place("ArmChair_01", -17.75, 6.15, 0, rot=90 + 20, name="ArmChair_01")
     cocktail_table(-21.0, 8.6, (0, 200))
     cocktail_table(-17.4, 8.75, (-20, 180))
-    place("potted_plant_02", -15.0, 9.4, 0, rot=40, scale=1.3, atlas=None, name="potted_plant_02")
+    place("potted_plant_02", -15.8, 9.45, 0, rot=40, scale=1.3, atlas=None, name="potted_plant_02")
     place("potted_plant_02", -15.0, -0.6, 0, rot=140, scale=1.3, atlas=None, name="potted_plant_02")
     place("hanging_picture_frame_03", BX1 - 0.01, 2.2, 2.1, rot=-90, scale=2.2, solid=False,
           name="hanging_picture_frame_03")
@@ -249,10 +250,24 @@ def build():
         A.downlight(x, y, BH, 26, WARM)
 
     # NPCs
-    npc("bartender", "bartender", "idle", -24.35, 4.6, 0.0, -90)
+    npc("bartender", "bartender", "idle", -24.35, 4.6, 0.0, -90,
+        behavior=route([rp(-24.35, 6.6, wait=(5, 10), anims=["idle", "wait", "idle_b"], face=-90),
+                        rp(-24.35, 4.4, wait=(4, 9), anims=["wait", "idle_look"], face=-90),
+                        rp(-24.35, 2.4, wait=(4, 8), anims=["idle_b", "idle"], face=-90)], walk="walk_slow"))
     npc("bar_guest_a", "guest_male_b", "drink", CTR[1] + 0.55, 6.2, 0.0, 90)
-    npc("bar_guest_b", "guest_female_b", "talk", -17.6, 2.05, 0.0, 200)
-    npc("bar_guest_c", "guest_male_a", "sit_idle", -17.75, 4.45, 0.0, -70)
+    npc("bar_guest_d", "guest_female_c", "drink", CTR[1] + 0.55, 4.33, 0.0, 95)
+    # a conversation in the middle of the room
+    npc("bar_guest_b", "guest_female_b", "talk", -17.6, 2.05, 0.0, 93)
+    npc("bar_guest_f", "guest_male_c", "talk_b", -18.6, 2.0, 0.0, -87,
+        behavior=idle(["idle_b", "talk_b", "drink", "talk_relaxed"], hold=(4, 8)))
+    # a seated pair in the armchairs by the coffee table
+    npc("bar_guest_c", "guest_male_a", "sit_idle", -17.75, 4.45, 0.0, -110)
+    npc("bar_guest_g", "guest_female_a", "sit_relaxed", -17.75, 6.15, 0.0, -70,
+        behavior=idle(["sit_relaxed", "sit_idle", "sit_look"], hold=(7, 14)))
+    npc("bar_waiter", "waiter", "walk", -22.2, 0.9, 0.0, 90,
+        behavior=route([rp(-22.2, 0.9, wait=(4, 8), anims=["wait", "idle"], face=90),
+                        rp(-19.8, 4.2, wait=(2, 4), anims=["wait"], face=-90),
+                        rp(-19.6, 7.3, wait=(3, 6), anims=["wait", "idle_look"], face=45)], walk="walk_slow"))
 
 
 SHOTS = {

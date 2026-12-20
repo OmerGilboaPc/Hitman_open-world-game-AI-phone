@@ -68,7 +68,7 @@ export class UI {
             <button class="mbtn" data-a="back"><span>Back</span></button>
           </div>
           <div class="controls-help">
-            <div><b>Desktop</b> WASD move · Mouse look · Shift run · C crouch · E interact · Esc pause</div>
+            <div><b>Desktop</b> WASD move · Mouse look · Shift run · Space jump · C crouch · E interact · Esc pause</div>
             <div><b>Touch</b> Left thumb move (double-tap to lock run) · Right thumb look</div>
           </div>
         </div>

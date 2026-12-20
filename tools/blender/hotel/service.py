@@ -20,7 +20,7 @@ import subprocess
 import bpy
 
 from . import common as C
-from .common import MAT, X, Y, Z, NX, NY, mb, collide, place, top_of, add_light, K, walk_flat, walk_ramp_y, \
+from .common import idle, route, rp, MAT, X, Y, Z, NX, NY, mb, collide, place, top_of, add_light, K, walk_flat, walk_ramp_y, \
     ceiling, npc
 from . import arch as A
 
@@ -231,7 +231,14 @@ def kitchen():
         for y in (11.0, 14.0, 16.4):
             fluorescent(x, y, KH, energy=32)
     # NPCs
-    npc("chef_line", "chef", "idle", 24.6, KY1 - 1.35, 0.0, 0)
+    npc("chef_line", "chef", "idle", 24.6, KY1 - 1.35, 0.0, 0,
+        behavior=route([rp(22.6, KY1 - 1.35, wait=(6, 12), anims=["idle", "idle_b"], face=0),
+                        rp(27.2, KY1 - 1.35, wait=(6, 12), anims=["idle_b", "wait"], face=0)], walk="walk_slow"))
+    npc("chef_prep", "chef", "idle_b", 32.25, 13.0, 0.0, -90,
+        behavior=idle(["idle_b", "idle", "wait", "idle_look"], hold=(6, 12)))
+    npc("chef_cold", "chef", "walk", 21.3, 12.4, 0.0, 90,
+        behavior=route([rp(21.3, 12.4, wait=(5, 9), anims=["idle", "documents"], face=90),
+                        rp(21.3, 16.9, wait=(5, 9), anims=["idle_b"], face=90)], walk="walk_slow"))
     npc("chef_pass", "chef", "wait", 27.6, 14.85, 0.0, 180)
     npc("waiter_pass", "waiter", "idle", 28.6, 12.8, 0.0, 0)
 
@@ -255,7 +262,7 @@ def office():
     place("GreenChair_01", -0.3, 15.95, 0, rot=200, name="GreenChair_01")
     place("desk_lamp_arm_01", -4.0, 15.1, 0.79, rot=200, solid=False, atlas=None, name="desk_lamp_arm_01")
     place("desk_lamp_arm_01", 0.5, 15.1, 0.79, rot=160, solid=False, atlas=None, name="desk_lamp_arm_01")
-    place("classic_laptop", -3.2, 15.2, 0.79, rot=180, solid=False, atlas=None, scale=0.8, name="classic_laptop")
+    place("clipboard", -3.2, 15.2, 0.79, rot=185, solid=False, atlas=None, name="clipboard")
     place("binder_notebook", -0.5, 15.1, 0.79, rot=170, solid=False, atlas=None, name="binder_notebook")
     place("stationery_supplies", 0.2, 15.35, 0.88, rot=180, solid=False, atlas=None, name="stationery_supplies")
     place("potted_plant_04", -2.4, 14.95, 0.79, solid=False, atlas=None, scale=1.2, name="potted_plant_04")
@@ -450,7 +457,7 @@ def corridor():
            swing=1, leaf_mat="paint_dado", frame_mat="stainless", reveal_mat="paint_staff", label="Stairs",
            threshold="terrazzo")
     A.door("kitchen_w", ["service", "kitchen"], "y", CX1, KX0, D_KITCH[0], D_KITCH[1], 0.0, D_KITCH[2], "service",
-           swing=1, double=True, leaf_mat="stainless", frame_mat="stainless", reveal_mat="paint_staff", label="Kitchen",
+           swing=1, double=True, double_acting=True, leaf_mat="stainless", frame_mat="stainless", reveal_mat="paint_staff", label="Kitchen",
            panels=False, threshold="terrazzo")
     store_door()
     for (txt, x) in (("SECURITY", (D_SEC[0] + D_SEC[1]) / 2), ("STAIRS", (D_STAIR[0] + D_STAIR[1]) / 2),
@@ -471,8 +478,13 @@ def corridor():
     place("industrial_storage_cart", 15.6, 11.55, 0, rot=0, scale=0.85, name="industrial_storage_cart")
     place("plastic_crate_01", 18.9, 10.6, 0, rot=10, name="plastic_crate_01")
     place("plastic_crate_01", 18.9, 10.6, 0.26, rot=80, solid=False, atlas=None, name="plastic_crate_01")
-    npc("guard_corridor", "guard", "idle_look", 2.2, 11.35, 0.0, -100)
+    npc("guard_corridor", "guard", "walk_slow", 2.2, 10.8, 0.0, -90,
+        behavior=route([rp(-4.6, 10.8, wait=(4, 8), anims=["idle_look", "idle"], face=90),
+                        rp(17.3, 10.8, wait=(4, 8), anims=["idle_look", "idle_look_b"], face=-90)],
+                       walk="walk_slow", start=1))
     npc("housekeeper_g", "housekeeper", "wait", 16.9, 11.5, 0.0, 90)
+    npc("guard_sec", "guard", "idle_look", 5.6, 15.2, 0.0, 0,
+        behavior=idle(["idle_look", "wait", "idle", "documents"], hold=(6, 12)))
     npc("clerk_office", "receptionist", "documents", -4.9, 14.4, 0.0, 90)
 
 

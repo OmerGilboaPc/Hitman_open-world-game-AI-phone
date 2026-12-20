@@ -19,7 +19,7 @@ Each milestone ends with a playable build on GitHub Pages, screenshots, and an u
 - [x] Ambient NPCs (static performances only)
 - [x] Review on a real iPhone (done by the user: ~60 FPS in Mobile and High profiles)
 
-## Milestone 2 — The hotel (this milestone)
+## Milestone 2 — The hotel (done)
 
 - [x] Zoned Blender build (one scene, 11 zones, per-zone lightmap atlases, probes and glTF files)
 - [x] Restaurant (*The Orangery*), *Bar 31*, kitchen, staff corridor, back office, security room,
@@ -32,6 +32,31 @@ Each milestone ends with a playable build on GitHub Pages, screenshots, and an u
 - [ ] Real-device review (needs the user)
 - Deferred: rooftop terrace (no new gameplay value yet — would only add map size);
   KTX2/Basis compression (only if a real-device test shows memory pressure).
+
+## Phase 3 — World polish & immersion (this phase)
+
+Not new systems: make the existing hotel feel right before AI and stealth are built on it.
+
+- [x] Crouch fixed at the root: the asset optimiser was deleting the pelvis translation track, so
+      crouch and sit poses floated ("sitting in mid-air"). Crouch enter/exit transitions, a
+      ground-locked crouch-walk
+- [x] Jump: gravity, takeoff / air / fall / land animation, landing on floors, stairs and low
+      furniture, head bumps, no double jump, Space and a touch Jump button
+- [x] Doors: leaves hinge on their real pivot and swing 90° the architecturally correct way
+      (single), kitchen doors stay double-acting; leaves are physical while moving and push
+      aside or stop against people; a closed door only swings toward someone heading into it;
+      a build-time and a unit-test sweep check against walls and furniture
+- [x] Camera: fixed "walking blind" in narrow doorways (shoulder offset was cast from inside the
+      jamb); ray-bundle boom, door leaves occlude, the boom centres behind the character when a
+      jamb blocks the shoulder view
+- [x] Set dressing in every area (CC0 Poly Haven), 1930s replacements for anachronisms,
+      corridor sconces
+- [x] 48 ambient NPCs (was 26) with lightweight behaviours: routes, door use, idle variety,
+      seated guests, conversations — still no perception or AI
+- [x] Synthesised ambience and effects (Web Audio, unlocked by the play gesture)
+- [ ] Real-device performance check of the new population and props (needs the user)
+- Deferred: lightweight NPC-NPC avoidance on crossing routes (routes are authored not to cross
+  standing people; walkers can still meet head-on in rare cases) → Milestone 3 crowd steering.
 
 ## Milestone 3 — NPC AI
 
@@ -54,7 +79,7 @@ Mission scripting (opportunities, objectives, exits), briefing, scoring, save/lo
 
 ## Milestone 7 — Polish
 
-Audio (ambience, footsteps per surface, original score), VFX, UI polish, accessibility options,
+Audio (original score, recorded foley to replace the Phase 3 synthesis where it helps), VFX, UI polish, accessibility options,
 haptics where available, performance pass on real devices.
 
 ## Milestone 8 — Release

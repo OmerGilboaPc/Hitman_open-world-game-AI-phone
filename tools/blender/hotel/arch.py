@@ -171,11 +171,13 @@ def _rot_sign(d, t):
 
 
 def door_leaf(key, mat, atlas, axis, hinge_a, free_a, mid_f, z0, hh, thick=0.045, panels=True, glass=False,
-              handle=True, origin=None, owner=None):
-    """Door leaf in the wall plane. axis 'x': leaf spans x from hinge_a to free_a at y=mid_f."""
+              handle=True, origin=None, owner=None, pivot=None):
+    """Door leaf in the wall plane. axis 'x': leaf spans x from hinge_a to free_a at y=mid_f.
+    pivot (a, f): the hinge line, if it is not on the leaf's centre line at its hinge edge."""
     lo, hi = sorted((hinge_a, free_a))
     t2 = thick / 2
-    hinge = (hinge_a, mid_f, z0) if axis == "x" else (mid_f, hinge_a, z0)
+    pa, pf = pivot if pivot is not None else (hinge_a, mid_f)
+    hinge = (pa, pf, z0) if axis == "x" else (pf, pa, z0)
     if origin is not None:
         lf = dyn(key, mat, atlas, origin=hinge, zone_id=owner)
     else:
@@ -210,7 +212,7 @@ def door_leaf(key, mat, atlas, axis, hinge_a, free_a, mid_f, z0, hh, thick=0.045
 
 def door(did, zones, axis, f0, f1, a0, a1, z0, hh, owner, swing=+1, double=False, leaf_mat="walnut",
          frame_mat="walnut", reveal_mat="paint_staff", locked=False, label="", panels=True, auto=True,
-         frames=(True, True), radius=1.9, threshold="white"):
+         frames=(True, True), radius=1.9, threshold="white", double_acting=False, hinge_end="a0"):
     """A doorway through the wall gap f0..f1 with frames, reveals, threshold, leaf/leaves, collider,
     portal and runtime door entry. axis 'x': wall runs along x (door spans x a0..a1), swing +1 opens
     toward +y; axis 'y': wall runs along y, swing +1 opens toward +x."""
@@ -242,15 +244,34 @@ def door(did, zones, axis, f0, f1, a0, a1, z0, hh, owner, swing=+1, double=False
     mid = (f0 + f1) / 2
     leaves = []
     target = (0, swing) if axis == "x" else (swing, 0)
-    spans = [(a0, (a0 + a1) / 2 - 0.003), (a1, (a0 + a1) / 2 + 0.003)] if double else [(a0, a1)]
+    spans = [(a0, (a0 + a1) / 2 - 0.003), (a1, (a0 + a1) / 2 + 0.003)] if double else \
+        ([(a0 + 0.003, a1 - 0.003)] if hinge_end == "a0" else [(a1 - 0.003, a0 + 0.003)])
+    thick = 0.045
     for i, (ha, fa_) in enumerate(spans):
         key = f"Door__{did}__{i}"
-        name, hinge = door_leaf(key, leaf_mat, "A", axis, ha, fa_, mid, z0, hh, panels=panels,
-                                origin=None if locked else True, owner=owner)
+        da = 1 if fa_ > ha else -1
+        if double_acting:
+            # double-acting (cafe) doors: pivot on the leaf's centre line, set into the opening by half
+            # the leaf thickness so the leaf clears its jamb in both directions
+            pivot_a = ha + da * (thick / 2 + 0.004)
+            leaf_f, pivot_f = mid, mid
+        else:
+            # hinged on the swing-side face of the opening: the swing face sits 15 mm inside the wall
+            # face, the hinge line is on that face at the jamb, so the open leaf lies flat against
+            # the jamb on the swing side and its thickness never rotates into the frame
+            face = f1 if swing > 0 else f0
+            pivot_a = ha
+            pivot_f = face - swing * 0.015
+            leaf_f = pivot_f - swing * thick / 2
+        name, hinge = door_leaf(key, leaf_mat, "A", axis, pivot_a if double_acting else ha, fa_, leaf_f, z0, hh,
+                                thick=thick, panels=panels, origin=None if locked else True, owner=owner,
+                                pivot=(pivot_a, pivot_f))
         if not locked:
-            dvec = (1 if fa_ > ha else -1, 0) if axis == "x" else (0, 1 if fa_ > ha else -1)
-            ang = _rot_sign(dvec, target) * math.radians(95)
-            leaves.append({"node": name, "hinge": C.g(hinge), "open": round(ang, 4)})
+            dvec = (da, 0) if axis == "x" else (0, da)
+            ang = _rot_sign(dvec, target) * math.radians(90)
+            gdir = [float(dvec[0]), float(-dvec[1])]
+            leaves.append({"node": name, "hinge": C.g(hinge), "open": round(ang, 4), "dir": gdir,
+                           "width": round(abs(fa_ - pivot_a), 3), "thick": thick, "height": round(hh, 3)})
     if axis == "x":
         mn, mx = (a0, f0, z0), (a1, f1, z0 + hh)
         ctr = ((a0 + a1) / 2, mid, z0)
@@ -259,7 +280,8 @@ def door(did, zones, axis, f0, f1, a0, a1, z0, hh, owner, swing=+1, double=False
         ctr = (mid, (a0 + a1) / 2, z0)
     col = collide(mn, mx, kind="solid" if locked else "door")
     entry = {"id": did, "zones": zones, "kind": "swing", "label": label, "leaves": leaves,
-             "center": C.g(ctr), "radius": radius, "collider": col}
+             "center": C.g(ctr), "radius": radius, "collider": col,
+             "swing": "double" if double_acting else "single"}
     if locked:
         entry["locked"] = True
     if not auto:
