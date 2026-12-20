@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LodSwitch } from './MeshLod';
 
 /**
  * A skinned character instance with an animation controller: one clip at a time with
@@ -17,11 +18,14 @@ export class Character {
   readonly clipSpeed = new Map<string, number>();
   private lightColor = new THREE.Color(1, 1, 1);
   private opacity = 1;
+  /** skinned-mesh LOD (full / simplified triangle list) */
+  readonly lod: LodSwitch;
 
   constructor(readonly model: THREE.Object3D, readonly clips: Map<string, THREE.AnimationClip>, modelYaw = 0) {
     model.rotation.y = modelYaw;
     this.root.add(model);
     this.mixer = new THREE.AnimationMixer(model);
+    this.lod = new LodSwitch(model);
     model.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;

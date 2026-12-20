@@ -72,8 +72,13 @@ The Contractor — an anonymous professional in a dark suit. Third-person over-t
 Awareness model (planned): vision cone + distance + light level + stance + disguise
 compatibility, accumulating suspicion with clear UI feedback.
 
-NPCs still have **no AI, perception or navigation** (Milestone 3+). Since Phase 3 they have
-lightweight **ambient behaviours** authored per person in the level build:
+Since **Milestone 3** NPCs navigate the whole hotel (both staircases, every unlocked door, never
+locked rooms or lifts), steer around each other and the player, and follow schedules. Staff walk
+their rounds; nine guests drift between the lobby, *Bar 31* and *The Orangery* during the evening
+(the clock starts at 19:30), taking free seats, standing at the bar or striking up a
+conversation. Seats are never double-booked. Still **no perception or stealth reactions**
+(Milestone 4). The authored Phase 3 behaviours below remain the source of each person's posts,
+performances and rounds:
 
 - *idle*: a set of performances for that person (a receptionist alternates between paperwork and
   looking up, a guard looks around, diners talk and look about), switched at varied intervals

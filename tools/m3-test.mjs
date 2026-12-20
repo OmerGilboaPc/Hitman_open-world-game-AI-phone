@@ -114,6 +114,9 @@ await shot('restaurant', 30.5, 0, 6.8, 24, -2);
 await shot('restaurant_arch', 21.5, 0, -6.2, 27, 2);
 await shot('bar', -17, 0, -2, -23.5, -6);
 await shot('lobby', 2, 0, 6, 0, -3);
+const lod = await page.evaluate(() => window.__game.lod());
+report('skinned-mesh LOD1 built and used at distance', lod.models > 0 && lod.lod < lod.full * 0.6 && lod.far > 0,
+  `${lod.models} models, ${lod.full} -> ${lod.lod} triangles (${((100 * lod.lod) / lod.full).toFixed(0)} %), ${lod.far} NPCs on LOD1 from the lobby`);
 report('no console errors', logs.length === 0, logs.slice(0, 5).join(' | '));
 fs.writeFileSync(path.join(outDir, 'results.json'), JSON.stringify({ results, end }, null, 1));
 await browser.close();

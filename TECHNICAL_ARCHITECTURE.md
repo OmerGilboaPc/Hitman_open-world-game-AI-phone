@@ -34,7 +34,14 @@ world/Zones.ts           pure logic: zone lookup, portal BFS visibility, ceiling
 world/Doors.ts           door states (auto swing / slide / locked), collider switching; hinged
                          leaves are collision slabs while open, stop against people, never
                          close on someone in the doorway; single / double-acting swing
-world/Ambient.ts         Phase 3 ambient NPC behaviours (idle sets, routes with door use)
+world/Ambient.ts         Phase 3 ambient NPC behaviours (fallback when nav.json is missing, or ?ambient)
+ai/NavGrid.ts            M3 multi-level navigation grid: offline bake + A* + string pulling
+ai/Crowd.ts              M3 predictive (time-to-collision) local avoidance
+ai/NpcAnimator.ts        M3 NPC animation state machine (idle/walk/hesitate/sit/perform)
+ai/Schedule.ts           M3 spots, activities, plans, seat reservations, game clock
+ai/Population.ts         M3 builds spots + per-NPC plans from the manifest
+ai/Npc.ts                M3 NPC agent: schedule -> path -> steer -> arrive/sit -> act
+characters/MeshLod.ts    M3 skinned-mesh LOD1 (meshoptimizer-simplified shared index buffers)
 world/Elevators.ts       call / ride state machine; Game supplies the fade + teleport
 world/Collision.ts       AABB push-out, walkable flats/ramps, ray casts, spatial grid,
                          per-box enable flags (door colliders), slabs (moving door leaves),
@@ -202,6 +209,56 @@ player), open only the door they are walking through and wait for it, and pause 
 in their path. NPCs in zones the camera cannot see tick at 4 Hz and are neither skinned nor drawn.
 `tests/level.test.ts` checks every route against walls, furniture, the walkable floor and
 standing NPCs.
+
+## NPC AI (Milestone 3)
+
+Still no perception, suspicion or stealth reactions (Milestone 4). The M3 layer replaces how
+NPCs *move and spend their time*; Phase 3's `Ambient.ts` stays as the fallback.
+
+- **Navigation** (`ai/NavGrid.ts`, baked by `node tools/bake-nav.mjs` into
+  `public/assets/hotel/nav.json`, ~10 KB). A Recast-style voxel approach specialised to this
+  level, which is made of axis-aligned colliders over flat floors and stair ramps. Every manifest
+  walkable is sampled on a 0.2 m grid. A sample is standable if no blocking collider (solid,
+  prop, stairmass, locked door, lift door) overlaps a 0.3 m agent disc between 0.25 m and 1.7 m
+  above the surface. Same-height samples from overlapping rectangles merge, and 8-neighbour links
+  need a step of 0.32 m or less (no corner cutting), so the floors, landings and both staircases
+  form one graph (25.8k nodes). Usable doors are passable, and their nodes carry the door index.
+  Queries are A* (binary heap, octile heuristic, optional door veto and per-node penalty), then
+  string-pulled by grid line of sight. Door cells stay as waypoints so agents can wait at them.
+  The bake is deterministic; `tests/nav.test.ts` fails if `nav.json` is stale.
+- **Crowd** (`ai/Crowd.ts`). Predictive avoidance: for each neighbour on a collision course within
+  2.2 s, the agent steers sideways from the predicted contact (a contact dead ahead passes on the
+  right, so two people agree on a side) and slows in proportion to how soon contact would come.
+  Standing people and the player are bodies too, and people on another storey are ignored. The
+  steered move is then constrained to the grid, sliding along edges.
+- **Schedules** (`ai/Schedule.ts`, `ai/Population.ts`).
+  - Spots come from the 49 exported seats (`manifest.seats`, emitted by `record_seats` in
+    `tools/blender/hotel/common.py`), NPC home poses and route stops.
+  - Staff on rounds cycle their authored stops, now pathed.
+  - Nine guests wander between the lobby, the bar and the restaurant: a free seat or a standing
+    spot, claimed before they set off; on arrival next to someone standing, they talk.
+  - Everyone else holds their post.
+  - A game clock starts at 19:30 (one game minute per second); activities can carry opening
+    windows.
+- **Agent** (`ai/Npc.ts`). Its loop is act, then leave (stand up), move, arrive (sit or face),
+  then act again.
+  - Doors on the next three waypoints: the agent opens the one it is walking through (the
+    opener's `only`) and waits within 1.7 m until it is passable.
+  - Stuck detection repaths, and after five failures the agent does its activity where it stands.
+- **Animation** (`ai/NpcAnimator.ts`).
+  - Walk: chosen by speed (walk_slow below 0.75 m/s), with the clip rate matched to ground speed
+    (clamped to ±30 %).
+  - Hesitate: when blocked or waiting at a door.
+  - Sit down / stand up: 0.7 s crossfades while the agent slides between the grid and the seat.
+    The library has no transition clips.
+  - Seated, idle and use-object performances vary only within their pose family.
+- **LOD**.
+  - Animation rate: every frame up to 14 m, every second frame to 26 m, then every fourth. Mobile
+    profiles keep their reduced rate from 12 m. Characters in unseen zones are not animated, and
+    their AI ticks at 4 Hz.
+  - Skinned mesh: `characters/MeshLod.ts` simplifies each character mesh once per model at load
+    with meshoptimizer (seam-aware, target 35 %). It shares the vertex and skin attributes and
+    swaps only the index buffer, beyond 15 m (10 m on mobile).
 
 ## Audio (Phase 3)
 

@@ -13,6 +13,7 @@ import { TouchControls } from '../ui/TouchControls';
 import { UI } from '../ui/UI';
 import { AmbientNpc, type Behavior } from '../world/Ambient';
 import { Npc } from '../ai/Npc';
+import { lodTotals } from '../characters/MeshLod';
 import { buildPopulation } from '../ai/Population';
 import { GameClock, Reservations, type Plan, type Spot } from '../ai/Schedule';
 import type { CrowdBody } from '../ai/Crowd';
@@ -492,7 +493,10 @@ export class Game {
           if (!shown) continue;
           // animation LOD (M3): full rate up close, every 2nd frame beyond 14 m, every 4th beyond
           // 26 m; mobile profiles start their reduced rate at 12 m (profile.farAnimStep)
-          const k = a.zone === null ? 1 : animStep(a.character.root.position.distanceToSquared(p), step);
+          const d2 = a.character.root.position.distanceToSquared(p);
+          const k = a.zone === null ? 1 : animStep(d2, step);
+          // mesh LOD: simplified triangles beyond 15 m (10 m on mobile profiles)
+          if (a.npc) a.character.lod.set(d2 > (step > 1 ? 100 : 225) ? 1 : 0);
           if (k > 1 && (this.frameCount + a.id.length) % k !== 0) continue;
           a.character.update(dt * k);
           const cp = a.character.root.position;
@@ -692,6 +696,7 @@ export class Game {
             : {}),
         })),
       clock: () => this.gameClock.label(),
+      lod: () => ({ ...lodTotals, far: this.actors.filter((a) => a.npc && a.character.lod.level === 1).length }),
       /** fast-forward NPC AI (tests): n steps of dt */
       simulate: (seconds: number, dt = 1 / 30) => {
         for (let t = 0; t < seconds; t += dt) {

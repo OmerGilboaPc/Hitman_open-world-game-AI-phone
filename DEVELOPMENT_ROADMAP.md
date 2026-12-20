@@ -63,6 +63,17 @@ Not new systems: make the existing hotel feel right before AI and stealth are bu
 Navigation mesh (Recast-style, baked offline), crowd steering, schedules, animation state machine
 for NPCs (walk/sit/talk/use-object), LOD for skinned meshes and animation update rate.
 
+- [x] Offline-baked multi-level navigation grid (stairs, unlocked doors), A* + string pulling
+- [x] Crowd steering (predictive avoidance, player included), grid-constrained sliding, stuck recovery
+- [x] Schedules: seats exported from the level build, reservations, staff rounds, wandering guests, game clock
+- [x] NPC animation state machine: walk (speed-matched), hesitate, sit down / seated / stand up, talk, use-object
+- [x] LOD: animation update tiers by distance; meshoptimizer LOD1 for skinned meshes
+- [x] Tests: nav, crowd, schedules, animator (vitest); `tools/m3-test.mjs` in the browser
+- [ ] Real-device performance check (needs the user)
+- Deferred: authored sit-down/stand-up clips (none in the CC0 library; crossfades are used);
+  time-of-day schedule content (the clock and windows exist, the evening is one long shift);
+  NPCs riding lifts (they take the stairs).
+
 ## Milestone 4 — Stealth systems
 
 Perception (vision cones, hearing), suspicion meter, disguises & zone permissions, search and
