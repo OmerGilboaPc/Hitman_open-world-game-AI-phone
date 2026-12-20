@@ -39,8 +39,8 @@ Verification (headless Chromium + SwiftShader in the cloud container):
 | `npm test` (vitest) | 74/74 (new: `tests/nav.test.ts` 6, `tests/npcai.test.ts` 12) |
 | `node tools/m3-test.mjs` (5 min of AI fast-forwarded) | 10/10. Nobody inside walls or furniture; min distance between walkers 0.61 m; no double-booked seat; all 12 round-walkers keep arriving; 9/9 wanderers changed venue; nobody gave up |
 | AI cost | 68 µs per NPC tick, **measured** on the container CPU including Playwright round trips (an upper bound, not a device figure) |
-| Phase 3 regression `tools/phase3-test.mjs` | see below |
-| M2 regression `tools/hotel-test.mjs` (production build) | see below |
+| Phase 3 regression `tools/phase3-test.mjs` | all pass: 29/29 in the first run, which hit my 28-minute timeout under CPU contention before the doorway-camera section; that section, plus NPCs and blocking, reran 16/16 |
+| M2 regression `tools/hotel-test.mjs` (production build) | 28/28 navigation checks (every door both ways, all 7 locked doors, service stair both ways, elevator call and ride), then a `--skip-nav` run 4/4 (screenshots, mobile profile, touch zones). Production JS is 945 KB (283 KB gzip), and the meshopt simplifier is a separate 54 KB chunk loaded on demand |
 | Real-device performance | **not measured** (needs the user's phone) |
 
 Screenshots: `docs/screenshots/m3/` (restaurant, restaurant arch, bar, lobby after the fast-forward).
