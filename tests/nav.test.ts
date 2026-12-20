@@ -4,12 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { bakeNav, NavGrid, npcDoor, type NavSource } from '../src/ai/NavGrid';
 
-const dir = path.resolve(__dirname, '../public/assets/hotel');
+const dir = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public', 'assets', 'hotel');
 const m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')) as NavSource & {
   spawn: { position: number[] };
   npcs: { id: string; position: number[] }[];
   doors: (NavSource['doors'][number] & { center: number[] })[];
 };
+type Door = (typeof m.doors)[number];
 const g = new NavGrid(JSON.parse(fs.readFileSync(path.join(dir, 'nav.json'), 'utf8')), m);
 const start = g.nearest(m.spawn.position[0], 0, m.spawn.position[2]);
 
@@ -29,7 +30,7 @@ describe('nav grid', () => {
   });
 
   it('crosses storeys by the stairs and through unlocked doors', () => {
-    const d = m.doors.find((x) => x.id === 'r101')!;
+    const d = m.doors.find((x) => x.id === 'r101') as Door;
     const goal = g.nearest(d.center[0], d.center[1], d.center[2] - 1.2, 0.6);
     const p = g.path(start, goal)!;
     expect(p).not.toBeNull();
@@ -51,7 +52,7 @@ describe('nav grid', () => {
   });
 
   it('a vetoed door forces a detour or no path', () => {
-    const d = m.doors.find((x) => x.id === 'r101')!;
+    const d = m.doors.find((x) => x.id === 'r101') as Door;
     const di = m.doors.indexOf(d);
     const goal = g.nearest(d.center[0], d.center[1], d.center[2] - 1.2, 0.6);
     const p = g.path(start, goal, (i) => i === di);
