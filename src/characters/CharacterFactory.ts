@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildLods } from './MeshLod';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Assets } from '../core/Assets';
 import { addDerivedClips } from './ProceduralClips';
@@ -64,7 +65,7 @@ export class CharacterFactory {
     let p = this.models.get(id);
     if (!p) {
       const def = CHARACTER_DEFS[id];
-      p = this.assets.loadGLTF(DIR + def.file).then((gltf) => {
+      p = this.assets.loadGLTF(DIR + def.file).then(async (gltf) => {
         const root = gltf.scene;
         root.traverse((o) => {
           const m = o as THREE.SkinnedMesh;
@@ -80,6 +81,8 @@ export class CharacterFactory {
             }
           }
         });
+        // simplified LOD1 triangle lists for distant instances (M3)
+        await buildLods(root);
         return root;
       });
       this.models.set(id, p);

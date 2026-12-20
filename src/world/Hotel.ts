@@ -6,6 +6,8 @@ import { CollisionWorld, type AABB, type Walkable } from './Collision';
 import { DoorSystem, type DoorDef } from './Doors';
 import { ElevatorSystem, type ElevatorDef } from './Elevators';
 import type { Behavior } from './Ambient';
+import { NavGrid, type NavBake, type NavSource } from '../ai/NavGrid';
+import type { PopSeat } from '../ai/Population';
 import { ceilingAt, visibleZones, zoneAt, type CeilingRegion, type PortalDef, type ZoneDef } from './Zones';
 
 /**
@@ -53,6 +55,8 @@ export interface HotelManifest {
   elevators: ElevatorDef[];
   spawn: { position: [number, number, number]; rotY: number };
   npcs: NpcSpawn[];
+  /** seat placements (Milestone 3 schedules) */
+  seats?: PopSeat[];
   background?: { file: string; intensity: number };
   lightGrid?: LightGrid;
 }
@@ -83,6 +87,8 @@ export class Hotel {
   readonly elevators: ElevatorSystem;
   readonly stats = { meshes: 0, triangles: 0, materials: 0 };
   background: THREE.Texture | null = null;
+  /** NPC navigation grid (Milestone 3), null if nav.json is missing */
+  nav: NavGrid | null = null;
   visible = new Set<string>();
   onZoneLoaded: (id: string) => void = () => undefined;
 
@@ -131,9 +137,14 @@ export class Hotel {
     assets.label = 'Hotel Aurelian';
     const manifest = await assets.loadJSON<HotelManifest>(LEVEL_DIR + 'manifest.json');
     const hotel = new Hotel(assets, renderer, profile, manifest);
+    const navP = assets
+      .loadJSON<NavBake>(LEVEL_DIR + 'nav.json')
+      .then((b) => (hotel.nav = new NavGrid(b, manifest as unknown as NavSource)))
+      .catch((e) => console.warn('nav grid unavailable', e));
     const bgP = manifest.background ? assets.loadTexture(LEVEL_DIR + manifest.background.file) : Promise.resolve(null);
     await Promise.all(BLOCKING.filter((z) => hotel.zones.has(z)).map((z) => hotel.loadZone(z)));
     const bg = await bgP;
+    await navP;
     if (bg) {
       bg.mapping = THREE.EquirectangularReflectionMapping;
       bg.colorSpace = THREE.SRGBColorSpace;

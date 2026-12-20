@@ -12,6 +12,11 @@ import { ThirdPersonCamera } from '../camera/ThirdPersonCamera';
 import { TouchControls } from '../ui/TouchControls';
 import { UI } from '../ui/UI';
 import { AmbientNpc, type Behavior } from '../world/Ambient';
+import { Npc } from '../ai/Npc';
+import { lodTotals } from '../characters/MeshLod';
+import { buildPopulation } from '../ai/Population';
+import { GameClock, Reservations, type Plan, type Spot } from '../ai/Schedule';
+import type { CrowdBody } from '../ai/Crowd';
 import type { Opener } from '../world/Doors';
 import { AudioSystem } from '../audio/AudioSystem';
 
@@ -24,7 +29,7 @@ interface Actor {
   /** zone the actor stands in (null for the player: always rendered) */
   zone: string | null;
   /** ambient behaviour (NPCs only) */
-  npc?: AmbientNpc;
+  npc?: AmbientNpc | Npc;
 }
 
 /** How close the player must be to a locked door for the "Locked" prompt. */
@@ -71,7 +76,13 @@ export class Game {
   private lightTmp = new THREE.Color();
   private params = new URLSearchParams(location.search);
   private frameCount = 0;
-  private npcs: AmbientNpc[] = [];
+  private npcs: (AmbientNpc | Npc)[] = [];
+  /** Milestone 3 NPC AI: schedules, reservations, crowd bodies (player first) */
+  private pop: { spots: Spot[]; plans: Map<string, Plan> } | null = null;
+  private reservations = new Reservations();
+  readonly gameClock = new GameClock();
+  private bodies: CrowdBody[] = [{ x: 0, z: 0, vx: 0, vz: 0, r: 0.3, y: 0 }];
+  private playerPrev = new THREE.Vector3();
   private openers: Opener[] = [];
   private openerPool: Opener[] = [];
   private hiddenTick = 0;
@@ -196,6 +207,32 @@ export class Game {
     ch.root.position.set(...n.position);
     ch.root.rotation.y = n.rotY + MANIFEST_YAW;
     const behavior: Behavior = n.behavior ?? { type: 'idle' };
+    const nav = this.hotel.nav;
+    if (nav && !this.params.has('ambient')) {
+      this.pop ??= buildPopulation(this.hotel.manifest.npcs, this.hotel.manifest.seats ?? []);
+      const plan = this.pop.plans.get(n.id);
+      if (plan) {
+        const doors = this.hotel.manifest.doors;
+        const walk = behavior.type === 'route' && behavior.walk ? behavior.walk : 'walk';
+        const agent = new Npc(n.id, ch, plan, n.zone, {
+          collision: this.hotel.collision,
+          doors: this.hotel.doors,
+          nav,
+          doorId: (i) => doors[i]?.id ?? '-',
+          yawOffset: MANIFEST_YAW,
+          zoneAt: (p, prev) => this.hotel.zoneAt(p, prev),
+          bodies: this.bodies,
+          spots: this.pop.spots,
+          reservations: this.reservations,
+          clock: this.gameClock,
+          usable: (s) => !!this.hotel.zones.get(s.zone)?.loaded,
+        }, walk);
+        this.npcs.push(agent);
+        this.scene.add(ch.root);
+        this.actors.push({ character: ch, id: n.id, blob: this.makeBlob(ch.root), zone: n.zone, npc: agent });
+        return;
+      }
+    }
     const npc = new AmbientNpc(n.id, ch, behavior, c.has(n.anim) ? n.anim : 'idle', n.zone, {
       collision: this.hotel.collision,
       doors: this.hotel.doors,
@@ -454,10 +491,14 @@ export class Game {
           if (shown && a.npc && a.character.root.position.distanceToSquared(p) > this.profile.npcDrawDistance ** 2) shown = false;
           a.character.root.visible = shown;
           if (!shown) continue;
-          // distant characters animate at a reduced rate on mobile
-          const far = a.zone !== null && step > 1 && a.character.root.position.distanceToSquared(p) > 144;
-          if (far && (this.frameCount + a.id.length) % step !== 0) continue;
-          a.character.update(far ? dt * step : dt);
+          // animation LOD (M3): full rate up close, every 2nd frame beyond 14 m, every 4th beyond
+          // 26 m; mobile profiles start their reduced rate at 12 m (profile.farAnimStep)
+          const d2 = a.character.root.position.distanceToSquared(p);
+          const k = a.zone === null ? 1 : animStep(d2, step);
+          // mesh LOD: simplified triangles beyond 15 m (10 m on mobile profiles)
+          if (a.npc) a.character.lod.set(d2 > (step > 1 ? 100 : 225) ? 1 : 0);
+          if (k > 1 && (this.frameCount + a.id.length) % k !== 0) continue;
+          a.character.update(dt * k);
           const cp = a.character.root.position;
           this.hotel.sampleLight(cp.x, cp.y + 1, cp.z, this.lightTmp);
           a.character.setAmbient(this.lightTmp, 1.0);
@@ -486,6 +527,16 @@ export class Game {
   private updateNpcs(dt: number, player: THREE.Vector3): void {
     this.hiddenTick += dt;
     const coarse = this.hiddenTick >= 0.25;
+    this.gameClock.update(dt);
+    // the player as a crowd body (NPCs steer around them)
+    const me = this.bodies[0];
+    me.vx = dt > 0 ? (player.x - this.playerPrev.x) / dt : 0;
+    me.vz = dt > 0 ? (player.z - this.playerPrev.z) / dt : 0;
+    if (me.vx * me.vx + me.vz * me.vz > 36) me.vx = me.vz = 0; // teleport
+    me.x = player.x;
+    me.y = player.y;
+    me.z = player.z;
+    this.playerPrev.copy(player);
     for (const n of this.npcs) {
       const seen = n.zone !== null && this.hotel.visible.has(n.zone);
       if (seen) n.update(dt, player);
@@ -631,7 +682,28 @@ export class Game {
         zone: this.hotel.cameraZone,
       }),
       air: () => ({ air: this.player.air, y: this.player.position.y, stance: this.player.stance }),
-      npcs: () => this.npcs.map((n) => ({ id: n.id, x: +n.position.x.toFixed(2), z: +n.position.z.toFixed(2), zone: n.zone, walking: n.walking, anim: n.character.currentName })),
+      npcs: () =>
+        this.npcs.map((n) => ({
+          id: n.id,
+          x: +n.position.x.toFixed(2),
+          y: +n.position.y.toFixed(2),
+          z: +n.position.z.toFixed(2),
+          zone: n.zone,
+          walking: n.walking,
+          anim: n.character.currentName,
+          ...(n instanceof Npc
+            ? { phase: n.phase, spot: n.activity.spot.id, arrivals: n.arrivals, stuck: n.stuckCount, state: n.anim.state, seated: n.seated }
+            : {}),
+        })),
+      clock: () => this.gameClock.label(),
+      lod: () => ({ ...lodTotals, far: this.actors.filter((a) => a.npc && a.character.lod.level === 1).length }),
+      /** fast-forward NPC AI (tests): n steps of dt */
+      simulate: (seconds: number, dt = 1 / 30) => {
+        for (let t = 0; t < seconds; t += dt) {
+          this.updateNpcs(dt, this.player.position);
+          this.hotel.doors.update(dt, this.collectOpeners(this.player.position));
+        }
+      },
       audio: () => this.audio.debug(),
       /** World height of the player's soles (feet and toe bones) vs the ground they stand on. */
       feet: () => {
@@ -680,4 +752,11 @@ export class Game {
       },
     };
   }
+}
+
+/** Animation update interval (frames) for a character at squared distance d2. */
+export function animStep(d2: number, mobileStep: number): number {
+  let k = d2 > 26 * 26 ? 4 : d2 > 14 * 14 ? 2 : 1;
+  if (mobileStep > 1 && d2 > 144) k = Math.max(k, mobileStep);
+  return k;
 }

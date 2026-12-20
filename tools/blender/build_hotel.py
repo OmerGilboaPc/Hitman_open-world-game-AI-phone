@@ -645,6 +645,7 @@ manifest = {
     "elevators": C.ELEVATORS,
     "spawn": {"position": g((0.0, -7.3, 0.0)), "rotY": 0.0},
     "npcs": [n for n in C.NPCS if n["zone"] in zones_out],
+    "seats": [st for st in C.SEATS if st["zone"] in zones_out],
 }
 lg_path = os.path.join(C.BUILD, "light_grid.json")
 if os.path.exists(lg_path):

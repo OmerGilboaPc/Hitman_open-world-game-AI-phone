@@ -892,6 +892,7 @@ def place(mid, x, y, z=0.0, rot=0.0, scale=1.0, atlas="P", solid=True, shrink=0.
                        @ Matrix.Rotation(math.radians(tilt), 4, "X") @ Matrix.Scale(scale, 4))
     bpy.context.view_layer.update()
     OBJ_INFO[ob.name] = {"atlas": atlas_id(atlas), "zone": ZONE, "dynamic": False}
+    record_seats(mid, x, y, z, rot, scale)
     if solid:
         bb = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
         mn = Vector((min(v.x for v in bb), min(v.y for v in bb), min(v.z for v in bb)))
@@ -942,6 +943,30 @@ DOORS = []        # door definitions (runtime animates them)
 PORTALS = []      # zone connections: {a, b, door?, min, max} (game space box)
 ELEVATORS = []
 NPCS = []
+
+# Seats NPCs can use (Milestone 3 schedules): model id -> (pose, local seat offsets along the
+# model's width in metres, before scale). Seated NPCs sit at the chair's origin facing away
+# from the model front (yaw = place rot - 180), like the hand-placed diners.
+SEAT_MODELS = {
+    "dining_chair_02": ("sit_table", (0.0,)),
+    "GreenChair_01": ("sit_table", (0.0,)),
+    "modern_arm_chair_01": ("sit_idle", (0.0,)),
+    "sofa_03": ("sit_idle", (-0.5, 0.5)),
+}
+SEATS = []
+
+
+def record_seats(mid, x, y, z, rot, scale):
+    if mid not in SEAT_MODELS:
+        return
+    pose, offsets = SEAT_MODELS[mid]
+    a = math.radians(rot)
+    for k, off in enumerate(offsets):
+        # the model's local +X axis after rotation
+        sx, sy = x + math.cos(a) * off * scale, y + math.sin(a) * off * scale
+        SEATS.append({"id": f"{ZONE}:{mid}:{len(SEATS)}", "model": mid, "pose": pose,
+                      "position": [round(v, 3) for v in g((sx, sy, z))],
+                      "rotY": math.radians(rot - 180.0), "zone": ZONE})
 SIGNS = []        # (zone, text) for HUD location names
 
 
